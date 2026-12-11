@@ -45,3 +45,51 @@ labs together.
   44px controls; behavior unchanged).
 - New: `lab.css`, `lab.js`, `index.html` (this README's proposal).
 - Untouched: `scatter.js` (same control IDs), `site/ui/*`, `site/index.html`.
+
+## Making SVG components: what we take from the sources
+
+The case: [Josh Comeau](https://www.joshwcomeau.com/), [nan.fyi](https://nan.fyi/svg-paths),
+[Bartosz Ciechanowski](https://ciechanow.ski/curves-and-surfaces/),
+[Bret Victor](https://worrydream.com/ExplorableExplanations/), and
+[Emil Kowalski](https://emilkowal.ski/ui/great-animations) all make SVG that
+people handle, not just look at. These are the habits worth keeping when we
+build a component here. [`along-a-path.html`](along-a-path.html) and
+[`site/ui/path-follow/`](../ui/path-follow/index.js) put them to work.
+
+1. **Move the thing itself.** Drag the dog, the chart marker, or the knob,
+   not a slider beside it. Tapping anywhere on the path jumps there. (Bret
+   Victor, nan.fyi)
+2. **Show where you have been.** The path draws in behind the rider with
+   `pathLength="1"` and `stroke-dasharray`, the same trick the tile pens use.
+   (Josh Comeau)
+3. **Follow the hand exactly, then settle.** While dragging, the rider sits
+   on the nearest point to your finger. On release or a key press, it eases
+   onto the nearest step in 180 ms with ease-out, and can be interrupted.
+   (Emil Kowalski)
+4. **Snap to what means something.** Chart steps are the data points (`stops`),
+   not even slices of the line. A loop stops at its ends instead of wrapping.
+5. **Keep a native control underneath.** A visually hidden `<input type=range>`
+   holds the value. It gives focus, arrow keys, Home/End, and the screen
+   reader sentence (`valueText`), with no custom key handling. A focus ring
+   on the rider shows where the keys go. (Matches `AGENTS.md`.)
+6. **Use one colour for one meaning.** Blue is what the person has put in:
+   their walk, their chosen day, and their savings. Graphite is the
+   structure. (Ciechanowski)
+7. **Add whimsy where it is earned, and keep it small.** Paw prints pop in
+   with a slight overshoot as the dog passes. The home tick draws only on
+   arrival. Reduced motion keeps the result and drops the travel. (Josh
+   Comeau)
+8. **Keep the artwork swappable.** The component moves whatever `rider` you
+   give it along whatever `track` you give it. The host decides what a value
+   means and what to draw around it.
+
+Gotcha found while building it: Chrome ignores CSS `touch-action` on shapes
+inside an SVG, so a touch drag gets cancelled by scrolling. The follower
+cancels scrolling only for touches that start on the rider or the track, so
+the rest of the drawing still scrolls the page.
+
+Candidates for next: a price or budget chart with two riders for a range;
+a route map where the rider turns to face along the road (`orient`); and a
+timeline that scrubs a tile's motion. Other ideas from the same sources are a
+"boop" hover that springs back after about 150 ms, and `linear()` spring
+easings generated from stiffness and damping.
