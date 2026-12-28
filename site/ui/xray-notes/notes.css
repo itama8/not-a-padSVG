@@ -1,0 +1,43 @@
+/* Styles for site/ui/xray-notes. The host defines --paper, --ink, --blue and --mono and sets
+   data-xray on <html> through bindXray. */
+.xn { position: relative; margin: 0; }
+.xn.xn-wide { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 56px; }
+.xn.xn-wide::after { /* the drafting margin, always reserved */
+  content: ""; position: absolute; top: 0; bottom: 0; right: 328px; border-left: 1px dashed var(--rule); opacity: .6; }
+.xn-stage { min-width: 0; }
+.xn-notes { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.55; }
+.xn-notes li { position: relative; padding-left: 24px; outline: none; }
+.xn-notes li::before {
+  content: var(--n); position: absolute; left: 0; top: .15em; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--blue); color: var(--paper); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.xn-notes li:focus-visible { outline: 1px dashed var(--blue); outline-offset: 4px; }
+.xn-notes li:hover, .xn-notes li:focus-visible { color: var(--blue); }
+.xn-notes code { color: inherit; }
+
+/* Off: the notes stay readable by screen readers but leave the drawing alone. */
+[data-xray="off"] .xn-notes li { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[data-xray="off"] .xn-leaders { display: none; }
+.xn-wide .xn-notes { position: relative; }
+.xn-wide .xn-notes li { position: absolute; left: 0; right: 0; }
+.xn:not(.xn-wide) .xn-notes { margin-top: 20px; display: grid; gap: 12px; }
+.xn:not(.xn-wide) .xn-notes li { position: relative; }
+
+.xn-leaders { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.xn-leader { fill: none; stroke: var(--blue); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; animation: xn-draw 420ms ease-out forwards; opacity: .7; }
+.xn-leaders .xn-lit .xn-leader { stroke-width: 1.8; opacity: 1; }
+.xn-badge { fill: var(--blue); stroke: var(--paper); stroke-width: 2; }
+.xn-badge-n { fill: var(--paper); font: 700 9.5px var(--mono); }
+.xn-notes li { animation: xn-in 260ms ease-out both; }
+[data-xray="off"] .xn-notes li { animation: none; }
+@keyframes xn-draw { to { stroke-dashoffset: 0; } }
+@keyframes xn-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .xn-leader, .xn-notes li { animation: none; stroke-dashoffset: 0; } }
+.xn-lit.tm-row .tm-title { color: var(--blue); }
+
+/* The X-Ray button: one fixed control in thumb reach. */
+.xray-btn {
+  font: inherit; font-size: 13px; min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 22px; cursor: pointer;
+  border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
+}
+.xray-btn[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--paper); }
+.xray-btn:focus-visible { outline: 1.5px dashed var(--blue); outline-offset: 3px; }
