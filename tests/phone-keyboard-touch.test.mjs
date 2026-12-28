@@ -199,6 +199,54 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await rolled('Symbols', 'KeyQ');
     await rolled('Symbols', 'KeyE');
     assert.equal(await value(), 'Th1e');
+    // Sliding along Space moves the caret by characters and types nothing.
+    const space1 = await point('Space', 1);
+    const caret = () => evaluate('field.selectionStart');
+    const slide = async (steps, wait = 45) => {
+      const by = Math.sign(steps) * 9;
+      await down(space1);
+      await delay(200);
+      await move({ ...space1, x: space1.x + by * 1.5 });
+      for (let i = 1; i <= Math.abs(steps); i++) {
+        await delay(wait);
+        await move({ ...space1, x: space1.x + by * (1.5 + i) + Math.sign(by) * .2 });
+      }
+    };
+    await evaluate("field.value = 'flow 👩‍🔧 rate'; field.setSelectionRange(field.value.length, field.value.length)");
+    await slide(-5);
+    assert.equal(await evaluate("keyboard.querySelector('.board').hasAttribute('data-caret')"), true);
+    assert.equal(await caret(), 'flow 👩‍🔧'.length);
+    await touch('touchEnd');
+    assert.equal(await evaluate("keyboard.querySelector('.board').hasAttribute('data-caret')"), false);
+    await slide(-1);
+    await touch('touchEnd');
+    assert.equal(await caret(), 'flow '.length, 'an emoji is one step');
+    await slide(1);
+    await touch('touchEnd');
+    assert.equal(await caret(), 'flow 👩‍🔧'.length);
+    assert.equal(await value(), 'flow 👩‍🔧 rate');
+    await evaluate('field.setSelectionRange(0, 4)');
+    await slide(1);
+    await touch('touchEnd');
+    assert.deepEqual(await evaluate('[field.selectionStart, field.selectionEnd]'), [4, 4]);
+    // A smeared quick tap is still a space, and so is a held one.
+    await clear();
+    await down(space1);
+    await move({ ...space1, x: space1.x + 18 });
+    await up({ ...space1, x: space1.x + 18 });
+    await down(space1);
+    await delay(200);
+    await up(space1);
+    assert.equal(await value(), '  ');
+    // A long draft follows the caret, both while typing and while sliding.
+    await evaluate("field.value = Array.from({ length: 30 }, (_, i) => 'line ' + i).join('\\n'); field.setSelectionRange(field.value.length, field.value.length); field.scrollTop = 0");
+    await tap(a);
+    assert.ok(await evaluate('field.scrollTop + field.clientHeight >= field.scrollHeight - 1'));
+    await evaluate('field.setSelectionRange(3, 3)');
+    await slide(-2);
+    await touch('touchEnd');
+    assert.equal(await evaluate('field.scrollTop'), 0);
+
     await clear();
     await tap(s);
 

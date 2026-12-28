@@ -1,4 +1,5 @@
-import { createPhoneKeyboardTyping } from './typing.js?v=1.5.0';
+import { createPhoneKeyboardTyping } from './typing.js?v=1.6.0';
+import { stepCaret, revealCaret } from './caret.js?v=1.6.0';
 
 // The export script embeds the same SVG for hosts that load from a local file.
 const embeddedArtwork = null;
@@ -40,6 +41,10 @@ const touchSlop = 8;
 // After it, the finger is choosing, so the key follows it.
 const settleDelay = 160;
 const escapeDistance = 24;
+// Sliding along Space moves the caret. A quick tap may smear further than a settled finger.
+const caretStart = 10;
+const caretStartQuick = 26;
+const caretStep = 9;
 const layerKeys = new Set(['Shift', 'Symbols', 'Emoji']);
 const holdDelay = 450;
 const backspaceInterval = 70;
@@ -106,6 +111,8 @@ const styles = `
     stroke: var(--keyboard-accent, currentColor); stroke-opacity: .9;
   }
   .board[data-symbols] svg :is([data-key="Comma"], [data-key="Period"]) .key-legend { font-size: 21px; }
+  .board svg .key-legend, .board svg .alternate, .board svg .icon { transition: opacity 120ms; }
+  .board[data-caret] svg [data-key]:not([data-key="Space"]) :is(.key-legend, .alternate, .icon, use) { opacity: .2; }
   .key-preview {
     position: absolute; z-index: 1; transform: translate(-50%, calc(-100% - 5px));
     display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px;
@@ -125,7 +132,7 @@ const styles = `
 `;
 
 export const phoneKeyboardMotion = { duration, easing };
-export const phoneKeyboardVersion = '1.5.0';
+export const phoneKeyboardVersion = '1.6.0';
 
 function makeLauncher(artwork) {
   const svg = artwork.cloneNode(false);
@@ -314,6 +321,7 @@ export async function mountPhoneKeyboard(host, {
       typing.resetShiftTap();
       for (const contact of touches.values()) clearTimeout(contact.timer);
       touches.clear();
+      showCaretMode();
       for (const key of keys.values()) key.clearPress();
       hidePreview();
     }
@@ -357,6 +365,7 @@ export async function mountPhoneKeyboard(host, {
       input.setRangeText(action.text, action.start, action.end, 'end');
       // Scripted edits fire no input event, and a host needs one to follow its own field.
       if (externalInput) input.dispatchEvent(new Event('input', { bubbles: true }));
+      revealCaret(input);
     }
     if (mode !== typing.mode) layerRevision++;
     if (mode !== typing.mode || shift !== typing.shift) updateKeys();
@@ -530,8 +539,41 @@ export async function mountPhoneKeyboard(host, {
     buzz(true);
     activate(contact.key.id, false, contact.glyph);
   }
+  const spaceLegend = keys.get('Space').legend, spaceName = spaceLegend.textContent;
+  function showCaretMode() {
+    const on = [...touches.values()].some(contact => contact.caret);
+    board.toggleAttribute('data-caret', on);
+    spaceLegend.textContent = on ? '‹   ›' : spaceName;
+  }
+  function slideCaret(contact, x, now) {
+    if (!contact.caret) {
+      const travel = Math.abs(x - contact.x);
+      if (contact.done || travel < (now - contact.at < settleDelay ? caretStartQuick : caretStart)) return;
+      contact.done = true; // No space is typed once the slide begins.
+      contact.caret = { x, now, carry: 0 };
+      showCaretMode();
+      return;
+    }
+    const { caret } = contact, moved = x - caret.x;
+    // Slow is one character a step. A fast swipe covers up to three times the ground.
+    const speed = Math.abs(moved) / Math.max(1, now - caret.now);
+    caret.carry += moved / caretStep * (1 + 2 * Math.min(1, Math.max(0, speed - .4)));
+    caret.x = x;
+    caret.now = now;
+    const steps = Math.trunc(caret.carry);
+    if (!steps) return;
+    caret.carry -= steps;
+    const { selectionStart: start, selectionEnd: end, value } = input;
+    // Moving off a selection first goes to the end it is heading for, as arrow keys do.
+    const next = start === end ? stepCaret(value, start, steps) : steps < 0 ? start : end;
+    if (start === end && next === start) return;
+    input.setSelectionRange(next, next);
+    revealCaret(input);
+    if (haptic && canVibrate) navigator.vibrate(Math.ceil(haptic / 2));
+  }
   function endTouch(contact, cancelled) {
     touches.delete(contact.pointer);
+    if (contact.caret) showCaretMode();
     leave(contact, cancelled);
     releasePreview(contact, cancelled);
     if (!cancelled) commit(contact);
@@ -562,7 +604,7 @@ export async function mountPhoneKeyboard(host, {
     const { mode } = typing, shown = typing.keyValue(key.id);
     if (!chord) waiting.forEach(commit);
     const contact = {
-      pointer: event.pointerId, at: event.timeStamp, layer: layerRevision, held: false, done: false,
+      pointer: event.pointerId, x: event.clientX, at: event.timeStamp, layer: layerRevision, held: false, done: false,
       glyph: mode === typing.mode ? undefined : shown,
     };
     touches.set(contact.pointer, contact);
@@ -574,6 +616,8 @@ export async function mountPhoneKeyboard(host, {
     const contact = touches.get(event.pointerId);
     if (!contact) return;
     const { clientX: x, clientY: y } = event, { key } = contact;
+    if (key.id === 'Space') slideCaret(contact, x, event.timeStamp);
+    if (contact.caret) return;
     if (distanceTo(key.button.getBoundingClientRect(), x, y) <= touchSlop) return;
     if (contact.held) return endTouch(contact, true);
     if (contact.done || event.timeStamp - contact.at < settleDelay) return;

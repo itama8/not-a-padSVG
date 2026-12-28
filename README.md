@@ -99,7 +99,7 @@ on open and resize, and `onReserve(null)` on close. The host owns surrounding
 layout and can supply an async `copyText` handler. The default uses the browser
 clipboard. Pass `input` to type into the host's own text field. The keyboard then hides its
 composer and leaves sending to the host. `haptic` sets the vibration per key in
-milliseconds. Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
+milliseconds. Sliding along Space moves the caret. Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
 on the host to match its theme. The exported module embeds the SVG, so a
 renderer bundler such as Omakase's can import it without copying extra assets.
 

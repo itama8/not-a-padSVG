@@ -8,6 +8,7 @@ root = Path(__file__).resolve().parents[1] / "site"
 keyboard = root / "ui/phone-keyboard"
 module = (keyboard / "index.js").read_text(encoding="utf-8")
 typing = (keyboard / "typing.js").read_text(encoding="utf-8")
+caret = (keyboard / "caret.js").read_text(encoding="utf-8")
 svg = (root / "reference/phone-keyboard.svg").read_text(encoding="utf-8")
 
 
@@ -18,6 +19,9 @@ def replace_once(source, marker, replacement):
 
 
 typing = replace_once(typing, "export function createPhoneKeyboardTyping(", "function createPhoneKeyboardTyping(")
-module = replace_once(module, "import { createPhoneKeyboardTyping } from './typing.js?v=1.5.0';", typing.rstrip())
+module = replace_once(module, "import { createPhoneKeyboardTyping } from './typing.js?v=1.6.0';", typing.rstrip())
+for name in ("stepCaret", "revealCaret"):
+    caret = replace_once(caret, f"export function {name}(", f"function {name}(")
+module = replace_once(module, "import { stepCaret, revealCaret } from './caret.js?v=1.6.0';", caret.rstrip())
 module = replace_once(module, "const embeddedArtwork = null;", f"const embeddedArtwork = {json.dumps(svg, ensure_ascii=False)};")
 print(module, end="")
