@@ -155,7 +155,8 @@ def build(keyboard, source):
 
     for row in keyboard["rows"]:
         y, h = row["y"] * scale, row["h"] * scale
-        body.append(f'  <g aria-label="{escape(row["label"])}">')
+        # Rows marked strip share the space above the keys with word suggestions.
+        body.append(f'  <g aria-label="{escape(row["label"])}"' + (' data-strip=""' if row.get("strip") else "") + ">")
         for item in row["keys"]:
             x, w = item["x"] * scale, item["w"] * scale
             run = item.get("letters") or item.get("digits")

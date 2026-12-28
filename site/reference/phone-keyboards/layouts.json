@@ -564,9 +564,16 @@
       "strip": {
         "y": 72,
         "ring": 52,
-        "icons": [[110, "sparkle"], [331, "smile"], [552, "clipboard"], [773, "translate"], [994, "gear"], [1179, "more"]]
+        "icons": [[110, "sparkle"], [552, "clipboard"], [773, "translate"], [994, "gear"], [1179, "more"]]
       },
       "rows": [
+        {
+          "label": "Toolbar",
+          "y": 20,
+          "h": 104,
+          "strip": true,
+          "keys": [{"key": "Emoji", "x": 279, "w": 104, "icon": "smile", "round": true, "size": 56}]
+        },
         {
           "label": "Number row",
           "y": 167,
@@ -628,6 +635,13 @@
           ],
           "unsure": "Rows in that screenshot are about 10% taller than on the letters page; Samsung's keyboard height is adjustable. With the number row off, the maths row goes: the S26 recording shows digits, then ! to ), then this last row.",
           "rows": [
+            {
+              "label": "Toolbar",
+              "y": 20,
+              "h": 104,
+              "strip": true,
+              "keys": [{"key": "Emoji", "x": 279, "w": 104, "icon": "smile", "round": true, "size": 56}]
+            },
             {
               "label": "Number row",
               "y": 167,
@@ -718,7 +732,15 @@
                 {"key": "Travel", "x": 690.0, "w": 104, "icon": "house", "flat": true, "round": true, "size": 60},
                 {"key": "Activity", "x": 811.0, "w": 104, "icon": "ball", "flat": true, "round": true, "size": 60},
                 {"key": "Objects", "x": 932.0, "w": 104, "icon": "object", "flat": true, "round": true, "size": 60},
-                {"key": "EmojiSymbols", "x": 1054.0, "w": 104, "icon": "marks", "flat": true, "round": true, "size": 60},
+                {
+                  "key": "EmojiSymbols",
+                  "x": 1054.0,
+                  "w": 104,
+                  "icon": "marks",
+                  "flat": true,
+                  "round": true,
+                  "size": 60
+                },
                 {"key": "Flags", "x": 1160, "w": 90, "icon": "flag", "flat": true, "size": 60}
               ]
             },

@@ -8,16 +8,35 @@ const letterKeys = new Map(Array.from(letters, (letter, index) => {
   const upper = letter.toUpperCase();
   return [`Key${upper}`, { letter, upper, index }];
 }));
-const fixedKeys = new Map([['Enter', '\n'], ['Space', ' ']]);
+const fixedKeys = new Map([['Enter', '\n'], ['Space', ' '], ['Tab', '\t']]);
+// Boards drawn as separate pages have one key per destination instead of a toggle.
+export const pageKeys = { Letters: 'letters', Symbols: 'symbols', MoreSymbols: 'moreSymbols', Emoji: 'emoji' };
 const shiftDoubleTapMs = 300;
 
-export function createPhoneKeyboardTyping() {
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** Where a word delete from `at` starts. The space before the word stays, and a line break is its own step. */
+export function wordStart(value, at) {
+  if (value[at - 1] === '\n') return at - 1;
+  const lineStart = value.lastIndexOf('\n', at - 1) + 1;
+  const line = value.slice(lineStart, at).trimEnd();
+  if (!line) return at > 0 ? lineStart : 0;
+  const parts = [...words.segment(line)];
+  let index = parts.length - 1;
+  // A run of the same mark, such as "...", goes in one step.
+  while (index > 0 && !parts[index].isWordLike && parts[index - 1].segment === parts[index].segment) index--;
+  return lineStart + parts[index].index;
+}
+
+/** `pages`, for a board drawn as separate pages, maps each mode it has to what that page's keys type. */
+export function createPhoneKeyboardTyping(pages) {
   let mode = 'letters';
   let shift = 'off';
   let lastShiftTap = -Infinity;
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
   function keyValue(id) {
+    if (pages && !(mode === 'letters' && letterKeys.has(id))) return pages[mode][id];
     if (id === 'Comma') return mode === 'moreSymbols' ? '<' : ',';
     if (id === 'Period') return mode === 'moreSymbols' ? '>' : '.';
     if (id === 'SymbolExtra') {
@@ -35,7 +54,7 @@ export function createPhoneKeyboardTyping() {
     lastShiftTap = -Infinity;
   }
 
-  function activate(id, { value, start, end }, { held = false, alternate, now = performance.now() } = {}) {
+  function activate(id, { value, start, end }, { held = false, alternate, glyph: pressed, now = performance.now() } = {}) {
     if (id === 'Shift') {
       if (symbolPages[mode]) {
         mode = mode === 'symbols' ? 'moreSymbols' : 'symbols';
@@ -51,6 +70,12 @@ export function createPhoneKeyboardTyping() {
       return;
     }
     resetShiftTap();
+    if (pages && id in pageKeys) {
+      if (!pages[pageKeys[id]]) return;
+      mode = pageKeys[id];
+      if (shift === 'once') shift = 'off';
+      return;
+    }
     if (id === 'Symbols' || id === 'Emoji') {
       if (id === 'Symbols') mode = symbolPages[mode] ? 'letters' : 'symbols';
       else mode = mode === 'emoji' ? 'letters' : 'emoji';
@@ -58,10 +83,12 @@ export function createPhoneKeyboardTyping() {
       return;
     }
     if (id === 'Backspace') {
-      const previous = start > 0 ? segmenter.segment(value).containing(start - 1).index : 0;
+      const previous = held ? wordStart(value, start) : start > 0 ? segmenter.segment(value).containing(start - 1).index : 0;
       return { type: 'replace', text: '', start: start === end ? previous : start, end };
     }
 
+    // A key pressed on a layer that has since closed still types what it showed.
+    if (pressed !== undefined) return { type: 'replace', text: pressed, start, end };
     const glyph = keyValue(id);
     const text = fixedKeys.get(id) ?? (held ? alternate : glyph);
     if (text === undefined) return;
@@ -76,6 +103,8 @@ export function createPhoneKeyboardTyping() {
     get isSymbols() { return Boolean(symbolPages[mode]); },
     keyValue,
     resetShiftTap,
+    /** A swiped word uses up a single Shift, as a tapped letter does. */
+    endShift() { if (shift === 'once') shift = 'off'; resetShiftTap(); },
     supportsHold: (id, alternate) => id === 'Backspace' || (mode === 'letters' && Boolean(alternate)),
     activate,
   };

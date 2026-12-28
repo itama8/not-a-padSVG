@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createPhoneKeyboardTyping } from '../site/ui/phone-keyboard/typing.js';
+import { createPhoneKeyboardTyping, wordStart } from '../site/ui/phone-keyboard/typing.js';
 
 const selection = { value: 'abc', start: 1, end: 2 };
 
@@ -91,13 +91,28 @@ test('Backspace deletes a selection or a whole grapheme, and Enter adds a line',
   });
 });
 
+test('held Backspace steps back over words, marks, spaces and line breaks', () => {
+  const steps = value => {
+    const seen = [];
+    for (let at = value.length; at > 0; at = wordStart(value, at)) seen.push(value.slice(0, at));
+    return seen;
+  };
+  assert.deepEqual(steps('Keep 1.2 m, don\'t...'), [
+    'Keep 1.2 m, don\'t...', 'Keep 1.2 m, don\'t', 'Keep 1.2 m, ', 'Keep 1.2 m', 'Keep 1.2 ', 'Keep ',
+  ]);
+  assert.deepEqual(steps('one\n  two'), ['one\n  two', 'one\n  ', 'one\n', 'one']);
+  assert.equal(wordStart('', 0), 0);
+  assert.equal(wordStart('\nx', 0), 0);
+  assert.equal(wordStart('a 👨‍👩‍👧‍👦', 'a 👨‍👩‍👧‍👦'.length), 2);
+});
+
 test('the exported keyboard is a self-contained module with the public entry points', async () => {
   const script = fileURLToPath(new URL('../scripts/export-phone-keyboard.py', import.meta.url));
   const source = execFileSync('python3', [script]);
   assert.match(source.toString(), /const embeddedArtwork = "[^"]*<svg/);
   const keyboard = await import(`data:text/javascript;base64,${source.toString('base64')}`);
   assert.deepEqual(Object.keys(keyboard).sort(), [
-    'mountPhoneKeyboard', 'phoneKeyboardMotion', 'phoneKeyboardVersion',
+    'mountPhoneKeyboard', 'phoneKeyboardMotion', 'phoneKeyboardVersion', 'suggestionHeight',
   ]);
   assert.equal(typeof keyboard.mountPhoneKeyboard, 'function');
 });
