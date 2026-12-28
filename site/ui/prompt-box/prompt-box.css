@@ -46,6 +46,12 @@
 .pb-line textarea::placeholder { color: var(--pb-soft); opacity: 1; }
 .pb:not([data-composing]) textarea { white-space: nowrap; }
 .pb[data-composing] textarea { right: 0; padding-right: 20px; overflow-y: auto; }
+/* At rest a draft reads as one line. The field itself keeps every line, hidden underneath. */
+.pb-glance { position: absolute; top: 14px; left: 20px; right: 152px; font: 16px/24px system-ui, sans-serif;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; visibility: hidden; }
+.pb[data-draft]:not([data-composing]) .pb-glance { visibility: visible; }
+.pb[data-draft]:not([data-composing]) textarea { color: transparent; caret-color: transparent; }
+.pb[data-keys] .pb-glance { right: 196px; }
 .pb-actions { position: absolute; right: 4px; bottom: 4px; display: flex; }
 .pb-actions button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 22px; color: var(--pb-soft); }
 .pb-actions button:hover { background: var(--pb-wash); }

@@ -1,4 +1,6 @@
 import { createPromptBox } from '../ui/prompt-box/index.js';
+import { learner, bindLearning } from './learning.js';
+import { loadPref, savePref } from './lab.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage'), surface = $('surface'), world = $('world'), doc = $('doc');
@@ -29,7 +31,11 @@ const menu = node('div', { className: 'pbl-menu' });
 const peek = node('div', { className: 'pbl-peek' });
 const work = node('div', { className: 'pbl-work' });
 
+// Words from the project, so swiping finds them ahead of everyday look-alikes.
+const jargon = 'Sushi Omakase manhole sewer invert inverts slope slopes gradient pipe pipes outfall culvert chainage catchment velocity diameter topsoil backfill steepen tank clarifier sludge influent effluent weir headloss'.split(' ');
 const box = createPromptBox(stage, {
+  learner,
+  words: [...jargon, ...cards.flatMap(card => card.name.split(' '))],
   onSend: (text, chips) => { queue.push({ text, chips }); picked.clear(); marks(); if (!run) next(); },
   onProgress: t => frameMap(t),
 });
@@ -240,13 +246,14 @@ $('feel').addEventListener('click', () => {
   settings.motion(loose ? 'loose' : 'firm');
 });
 settings.tone('ink');
+bindLearning($('learn'));
 await box.ready;
 // Strengths to compare by thumb. The label says so when a phone offers fewer.
-const strengths = { timed: [['Buzz: medium', 20], ['Buzz: strong', 35], ['Buzz: off', 0], ['Buzz: light', 10]], fixed: [['Buzz: on', 20], ['Buzz: off', 0]], none: [['No buzz here', 0]] }[box.keyboard.haptics];
-let strength = 0;
+const strengths = { timed: [['Buzz: strong', 35], ['Buzz: off', 0], ['Buzz: light', 10], ['Buzz: medium', 20]], fixed: [['Buzz: on', 20], ['Buzz: off', 0]], none: [['No buzz here', 0]] }[box.keyboard.haptics];
+let strength = Number(loadPref('buzz', 0)) % strengths.length;
 const setBuzz = () => { $('buzz').textContent = strengths[strength][0]; box.keyboard.setHaptic(strengths[strength][1]); };
 $('buzz').addEventListener('click', () => {
-  strength = (strength + 1) % strengths.length; setBuzz();
+  strength = (strength + 1) % strengths.length; setBuzz(); savePref('buzz', strength);
   if (box.keyboard.haptics === 'timed') navigator.vibrate(strengths[strength][1]);
 });
 setBuzz();

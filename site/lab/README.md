@@ -45,3 +45,26 @@ labs together.
   44px controls; behavior unchanged).
 - New: `lab.css`, `lab.js`, `index.html` (this README's proposal).
 - Untouched: `scatter.js` (same control IDs), `site/ui/*`, `site/index.html`.
+
+## Swipe typing: how it was tuned
+
+The weights in `site/ui/phone-keyboard/swipe.js` come from real swipes, in the MIT-licensed
+[FUTO swipe dataset](https://huggingface.co/datasets/futo-org/swipe.futo.org). The data is not in
+this repository. Weights were chosen on the first 24 MB of `dev.jsonl` and checked on the first
+24 MB of `test.jsonl`, which come from different people (58 in each).
+
+On the 4,548 checked swipes, for words in our list and with no project words added, the first
+guess was right 88.9% of the time and the word was in the first three 96.1%. Another 223 swipes
+were of words we do not have, mostly names. The previous word is not used yet.
+
+Do not tune on the checked set. Rerun both when a weight or the word list changes.
+
+### Learning from real use
+
+`node scripts/lab-server.mjs` serves the site and prints where recordings go, a folder outside the
+repository. Opening the lab with `?key=` and the key from that folder records each finished word
+with its swipe, what was offered, and whether it was kept, corrected or taken back. Without the key
+the lab learns only inside that browser. `node scripts/swipe-report.mjs` shows how often the first
+guess was right and which words go wrong.
+
+Recordings are what someone typed. Never commit them, and never tune only on one person's.

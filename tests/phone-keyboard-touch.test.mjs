@@ -293,18 +293,22 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await tap(backspace);
     assert.equal(await value(), draft.slice(0, -1));
 
+    // Held, it takes whole words and leaves the space before each.
+    await evaluate("field.value = 'one two three four five six'");
     await down(backspace);
-    await until(async () => (await value()).length <= 12);
+    await until(async () => (await value()).length < 27);
+    assert.equal(await value(), 'one two three four five ');
+    await until(async () => (await value()) === 'one two three ');
     await up(backspace);
     const released = await value();
-    await delay(160);
+    await delay(300);
     assert.equal(await value(), released);
 
     await down(backspace);
     await until(async () => (await value()).length < released.length);
     await touch('touchCancel');
     const cancelled = await value();
-    await delay(160);
+    await delay(300);
     assert.equal(await value(), cancelled);
 
     await evaluate("field.value = 'first'");

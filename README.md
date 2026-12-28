@@ -99,7 +99,9 @@ on open and resize, and `onReserve(null)` on close. The host owns surrounding
 layout and can supply an async `copyText` handler. The default uses the browser
 clipboard. Pass `input` to type into the host's own text field. The keyboard then hides its
 composer and leaves sending to the host. `haptic` sets the vibration per key in
-milliseconds. Sliding along Space moves the caret. Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
+milliseconds. Sliding along Space moves the caret. Holding Backspace deletes words. `suggest`, from
+[`suggest.js`](site/ui/phone-keyboard/suggest.js), turns on swipe typing and the row of
+suggestions. The word list and the reading both stay on the device. Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
 on the host to match its theme. The exported module embeds the SVG, so a
 renderer bundler such as Omakase's can import it without copying extra assets.
 

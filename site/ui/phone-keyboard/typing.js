@@ -11,6 +11,21 @@ const letterKeys = new Map(Array.from(letters, (letter, index) => {
 const fixedKeys = new Map([['Enter', '\n'], ['Space', ' ']]);
 const shiftDoubleTapMs = 300;
 
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** Where a word delete from `at` starts. The space before the word stays, and a line break is its own step. */
+export function wordStart(value, at) {
+  if (value[at - 1] === '\n') return at - 1;
+  const lineStart = value.lastIndexOf('\n', at - 1) + 1;
+  const line = value.slice(lineStart, at).trimEnd();
+  if (!line) return at > 0 ? lineStart : 0;
+  const parts = [...words.segment(line)];
+  let index = parts.length - 1;
+  // A run of the same mark, such as "...", goes in one step.
+  while (index > 0 && !parts[index].isWordLike && parts[index - 1].segment === parts[index].segment) index--;
+  return lineStart + parts[index].index;
+}
+
 export function createPhoneKeyboardTyping() {
   let mode = 'letters';
   let shift = 'off';
@@ -58,7 +73,7 @@ export function createPhoneKeyboardTyping() {
       return;
     }
     if (id === 'Backspace') {
-      const previous = start > 0 ? segmenter.segment(value).containing(start - 1).index : 0;
+      const previous = held ? wordStart(value, start) : start > 0 ? segmenter.segment(value).containing(start - 1).index : 0;
       return { type: 'replace', text: '', start: start === end ? previous : start, end };
     }
 
@@ -78,6 +93,8 @@ export function createPhoneKeyboardTyping() {
     get isSymbols() { return Boolean(symbolPages[mode]); },
     keyValue,
     resetShiftTap,
+    /** A swiped word uses up a single Shift, as a tapped letter does. */
+    endShift() { if (shift === 'once') shift = 'off'; resetShiftTap(); },
     supportsHold: (id, alternate) => id === 'Backspace' || (mode === 'letters' && Boolean(alternate)),
     activate,
   };

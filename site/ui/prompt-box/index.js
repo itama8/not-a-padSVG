@@ -8,7 +8,13 @@
  * and keys below it, so a draft, its caret and its attached items outlive every state.
  * The host owns what the rooms show and what sending does.
  */
-import { mountPhoneKeyboard } from '../phone-keyboard/index.js';
+import { mountPhoneKeyboard, suggestionHeight } from '../phone-keyboard/index.js';
+import { createSuggestions } from '../phone-keyboard/suggest.js';
+
+const wordList = () => fetch(new URL('../phone-keyboard/english.txt', import.meta.url)).then(response => {
+  if (!response.ok) throw new Error(`Could not load the word list (${response.status}).`);
+  return response.text();
+});
 
 const icons = {
   map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20ZM9 4v13.5M15 6.5V20"/>',
@@ -19,13 +25,14 @@ const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}
 const REST = 52;
 const keyRatio = 238 / 400;
 
-export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}, onChange = () => {} } = {}) {
+export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}, onChange = () => {}, words = [], learner = null } = {}) {
   const el = document.createElement('section');
   el.className = 'pb';
   el.setAttribute('aria-label', 'Prompt box');
   el.innerHTML = `<div class="pb-rooms"></div>
     <div class="pb-line">
       <textarea rows="1" aria-label="Ask Sushi" autocomplete="off"></textarea>
+      <div class="pb-glance" aria-hidden="true"></div>
       <div class="pb-chips"></div>
       <div class="pb-actions">
         <button type="button" class="pb-keys-toggle" aria-label="Keyboard" hidden></button>
@@ -37,7 +44,7 @@ export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}
     <div class="pb-keys"><div class="pb-keyhost"></div></div>`;
   host.append(el);
   const $ = selector => el.querySelector(selector);
-  const input = $('textarea'), send = $('.pb-send'), keyToggle = $('.pb-keys-toggle');
+  const glance = $('.pb-glance'), input = $('textarea'), send = $('.pb-send'), keyToggle = $('.pb-keys-toggle');
   const rooms = new Map();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const state = { room: null, peek: null, composing: false, keys: false, touch: false, chips: [] };
@@ -101,7 +108,7 @@ export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}
       input.style.height = '';
       input.scrollTop = 0;
     }
-    const keys = state.keys ? Math.min(w - 12, 464) * keyRatio + 8 : 0;
+    const keys = state.keys ? Math.min(w - 12, 464) * keyRatio + 8 + suggestionHeight : 0;
     if (keys) el.style.setProperty('--pb-keys-full', `${keys}px`);
     dims.w.to = w;
     dims.room.to = shown ? rooms.get(shown).offsetHeight : 0;
@@ -139,18 +146,27 @@ export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}
     input.placeholder = state.chips.length === 1 ? `Ask about ${state.chips[0].name}…`
       : state.chips.length ? `Ask about ${state.chips.length} items…` : 'Ask Sushi…';
     send.disabled = !input.value.trim();
+    glance.textContent = input.value.trim().replace(/\s+/g, ' ');
+    el.toggleAttribute('data-draft', Boolean(glance.textContent));
   }
   function submit() {
     const text = input.value.trim();
     if (!text) return;
     const chips = state.chips;
+    keyboard?.finishWord();
     input.value = '';
     hint();
+    keyboard?.refreshWords();
     rest();
     onSend(text, chips);
   }
 
   input.addEventListener('focus', compose);
+  // The field can already have focus with the keys put away, and then no focus event comes.
+  input.addEventListener('click', () => {
+    compose();
+    if (state.touch && !state.keys) keyToggle.click();
+  });
   input.addEventListener('input', () => { hint(); layout(); });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); submit(); }
@@ -161,7 +177,7 @@ export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}
   for (const button of el.querySelectorAll('.pb-actions [data-room]'))
     button.addEventListener('click', () => open(state.room === button.dataset.room ? null : button.dataset.room));
   const ready = mountPhoneKeyboard($('.pb-keyhost'), {
-    input, haptic: 20, launcher: keyToggle, restoreFocus: () => {},
+    input, haptic: 20, suggest: createSuggestions(wordList(), words, learner), launcher: keyToggle, restoreFocus: () => {},
     onReserve(rect) {
       if (state.keys === Boolean(rect)) return;
       state.keys = Boolean(rect);
