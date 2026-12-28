@@ -1,4 +1,4 @@
-import { createPhoneKeyboardTyping } from './typing.js?v=1.4.1';
+import { createPhoneKeyboardTyping } from './typing.js?v=1.5.0';
 
 // The export script embeds the same SVG for hosts that load from a local file.
 const embeddedArtwork = null;
@@ -36,6 +36,11 @@ const pressDuration = 55;
 const releaseDuration = 240;
 const pressTravel = 2;
 const touchSlop = 8;
+// Before this, a finger leaving its key is taken for a sloppy tap and the first key stands.
+// After it, the finger is choosing, so the key follows it.
+const settleDelay = 160;
+const escapeDistance = 24;
+const layerKeys = new Set(['Shift', 'Symbols', 'Emoji']);
 const holdDelay = 450;
 const backspaceInterval = 70;
 const releaseDisplacements = Array.from({ length: 17 }, (_, index) => {
@@ -80,6 +85,8 @@ const styles = `
     color: var(--keyboard-paper, Canvas); background: var(--keyboard-accent, CanvasText); }
   .composer .send svg { display: block; width: 20px; height: 20px; }
   .composer .close { background: transparent; font-size: 24px; font-weight: 400; line-height: 1; }
+  .panel[data-external] { width: min(100%, 29rem); }
+  .panel[data-external] .composer { display: none; }
   .board { position: relative; }
   .board svg { display: block; width: 100%; height: auto; pointer-events: none; }
   .hit { position: absolute; background: transparent; color: inherit; border: 0; padding: 0;
@@ -118,7 +125,7 @@ const styles = `
 `;
 
 export const phoneKeyboardMotion = { duration, easing };
-export const phoneKeyboardVersion = '1.4.1';
+export const phoneKeyboardVersion = '1.5.0';
 
 function makeLauncher(artwork) {
   const svg = artwork.cloneNode(false);
@@ -156,6 +163,11 @@ export async function mountPhoneKeyboard(host, {
   copyText = text => navigator.clipboard.writeText(text),
   onReserve = () => {},
   launcher: externalLauncher,
+  // A host with its own text field passes it here. The keyboard then types into
+  // that field, hides its composer, and leaves sending to the host.
+  input: externalInput,
+  // Milliseconds of vibration per key press, or 0 for none. Change it later with setHaptic.
+  haptic = 0,
   restoreFocus,
 } = {}) {
   const source = embeddedArtwork ?? await (artworkRequest ??= fetch(new URL(
@@ -182,7 +194,8 @@ export async function mountPhoneKeyboard(host, {
     </section>`;
   const launcher = externalLauncher ?? root.querySelector('.launcher');
   const panel = root.querySelector('.panel');
-  const input = root.querySelector('textarea');
+  const input = externalInput ?? root.querySelector('textarea');
+  if (externalInput) panel.dataset.external = '';
   const send = root.querySelector('.send');
   const close = root.querySelector('.close');
   const error = root.querySelector('.error');
@@ -218,16 +231,33 @@ export async function mountPhoneKeyboard(host, {
     });
     const legend = cap.querySelector('.key-legend');
     const altLegend = cap.querySelector('.alternate');
-    keys.set(key, { button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
+    keys.set(key, { id: key, contacts: new Map(), button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
       symbolOffset, symbolOnly: cap.hasAttribute('data-symbol-only'),
       previewY: `${(y - cropTop) / (282 - cropTop) * 100}%` });
     board.append(button);
+  }
+
+  // iOS has no vibration API, but Safari ticks when a switch control flips. That tick has one
+  // fixed strength, and needs a finished touch, so it comes on release instead of on press.
+  const canVibrate = 'vibrate' in navigator;
+  const tick = !canVibrate && 'switch' in HTMLInputElement.prototype ? document.createElement('label') : null;
+  if (tick) {
+    tick.hidden = true;
+    tick.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+    tick.setAttribute('aria-hidden', 'true');
+    root.append(tick);
+  }
+  function buzz(released) {
+    if (!haptic) return;
+    if (tick) { if (released) tick.click(); }
+    else if (!released && canVibrate) navigator.vibrate(haptic);
   }
 
   let open = false, saving = false;
   // A contact started on an old layer must never type the key now underneath it.
   let layerRevision = 0;
   let previewContact, previewTimer;
+  const touches = new Map();
   const typing = createPhoneKeyboardTyping();
 
   function updateKeys() {
@@ -282,6 +312,8 @@ export async function mountPhoneKeyboard(host, {
     open = next;
     if (!open) {
       typing.resetShiftTap();
+      for (const contact of touches.values()) clearTimeout(contact.timer);
+      touches.clear();
       for (const key of keys.values()) key.clearPress();
       hidePreview();
     }
@@ -315,18 +347,20 @@ export async function mountPhoneKeyboard(host, {
     setOpen(false);
   }
 
-  function activate(id, held = false) {
+  function activate(id, held = false, glyph) {
     if (saving) return;
     const { mode, shift } = typing;
     const action = typing.activate(id, {
       value: input.value, start: input.selectionStart, end: input.selectionEnd,
-    }, { held, alternate: keys.get(id).alt });
+    }, { held, alternate: keys.get(id).alt, glyph });
     if (action?.type === 'replace') {
       input.setRangeText(action.text, action.start, action.end, 'end');
+      // Scripted edits fire no input event, and a host needs one to follow its own field.
+      if (externalInput) input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     if (mode !== typing.mode) layerRevision++;
     if (mode !== typing.mode || shift !== typing.shift) updateKeys();
-    if (root.activeElement !== input) input.focus({ preventScroll: true });
+    if (input.getRootNode().activeElement !== input) input.focus({ preventScroll: true });
   }
 
   function hidePreview() {
@@ -354,7 +388,7 @@ export async function mountPhoneKeyboard(host, {
 
   for (const [id, key] of keys) {
     const { button, cap, alt } = key;
-    const contacts = new Map();
+    const { contacts } = key;
     let motion, pointerClick;
     const glyph = () => typing.keyValue(id);
 
@@ -395,6 +429,8 @@ export async function mountPhoneKeyboard(host, {
         press.onfinish = () => { if (motion === press) reboundKey(); };
       } else reboundKey();
     }
+    key.press = pressKey;
+    key.release = releaseKey;
     key.clearPress = () => {
       for (const contact of contacts.values()) clearTimeout(contact.timer);
       contacts.clear();
@@ -403,11 +439,6 @@ export async function mountPhoneKeyboard(host, {
       cap.removeAttribute('data-down');
     };
 
-    function outsideKey({ clientX, clientY }) {
-      const { left, right, top, bottom } = button.getBoundingClientRect();
-      return clientX < left - touchSlop || clientX > right + touchSlop ||
-        clientY < top - touchSlop || clientY > bottom + touchSlop;
-    }
     function endContact(event, cancelled) {
       const contact = contacts.get(event.pointerId);
       if (!contact) return;
@@ -417,17 +448,15 @@ export async function mountPhoneKeyboard(host, {
       const stale = contact.layer !== layerRevision;
       releasePreview(contact, cancelled || stale);
       if (cancelled || contact.held || stale) return;
-      if (contact.touch) activate(id);
-      else pointerClick = contact.layer;
+      pointerClick = contact.layer;
     }
 
-    // Suppress legacy touch-generated mouse events, including clicks without touch metadata.
-    button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+    // Mouse and pen. Touch is handled once for the whole board, below.
     button.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || !open || saving || contacts.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || event.button !== 0 || !open || saving || contacts.has(event.pointerId)) return;
       event.preventDefault(); // Keep the text selection while using a drawn key.
       pointerClick = undefined;
-      const contact = { layer: layerRevision, touch: event.pointerType === 'touch', held: false, timer: undefined };
+      const contact = { layer: layerRevision, held: false, timer: undefined };
       if (!contacts.size) pressKey();
       contacts.set(event.pointerId, contact);
       showPreview(key, glyph(), contact);
@@ -442,15 +471,10 @@ export async function mountPhoneKeyboard(host, {
         contact.timer = setTimeout(hold, holdDelay);
       }
     });
-    // Touch capture keeps events on the starting button even when a finger drifts.
-    button.addEventListener('pointermove', event => {
-      if (contacts.get(event.pointerId)?.touch && outsideKey(event)) endContact(event, true);
-    });
-    button.addEventListener('pointerup', event => {
-      endContact(event, event.pointerType === 'touch' && outsideKey(event));
-    });
+    const isTouch = event => event.pointerType === 'touch';
+    button.addEventListener('pointerup', event => { if (!isTouch(event)) endContact(event, false); });
     for (const name of ['pointerleave', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(name, event => endContact(event, true));
+      button.addEventListener(name, event => { if (!isTouch(event)) endContact(event, true); });
     }
     button.addEventListener('click', event => {
       if (!open || saving || event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
@@ -471,6 +495,108 @@ export async function mountPhoneKeyboard(host, {
       activate(id);
     });
   }
+
+  /* Touch. Letters come out in the order they were pressed, and a tap is never dropped for
+     landing between keys or drifting off one. Capture sends a finger's later events to the
+     element it started on, and all of them bubble to the board. */
+  const distanceTo = (rect, x, y) => Math.hypot(
+    Math.max(rect.left - x, 0, x - rect.right), Math.max(rect.top - y, 0, y - rect.bottom));
+  function nearestKey(x, y, accepts = () => true) {
+    let best, least = Infinity;
+    for (const key of keys.values()) {
+      if (key.button.hidden || !accepts(key)) continue;
+      const distance = distanceTo(key.button.getBoundingClientRect(), x, y);
+      if (distance < least) { best = key; least = distance; }
+    }
+    return best;
+  }
+  const typesGlyph = key => typing.keyValue(key.id) !== undefined;
+  function landOn(key, contact) {
+    contact.key = key;
+    if (!key.contacts.size) key.press();
+    key.contacts.set(contact.pointer, contact);
+    showPreview(key, contact.glyph ?? typing.keyValue(key.id), contact);
+  }
+  function leave(contact, cancelled) {
+    clearTimeout(contact.timer);
+    contact.key.contacts.delete(contact.pointer);
+    if (!contact.key.contacts.size) contact.key.release({ cancelled });
+  }
+  function commit(contact) {
+    if (contact.done) return;
+    contact.done = true;
+    clearTimeout(contact.timer);
+    if (contact.layer !== layerRevision) return;
+    buzz(true);
+    activate(contact.key.id, false, contact.glyph);
+  }
+  function endTouch(contact, cancelled) {
+    touches.delete(contact.pointer);
+    leave(contact, cancelled);
+    releasePreview(contact, cancelled);
+    if (!cancelled) commit(contact);
+  }
+  function waitForHold(contact) {
+    const { id, alt } = contact.key;
+    if (contact.glyph !== undefined || !typing.supportsHold(id, alt)) return;
+    contact.timer = setTimeout(function hold() {
+      if (saving || contact.layer !== layerRevision) return;
+      if (alt && previewContact === contact) showPreview(contact.key, alt, contact);
+      if (!contact.done) buzz(false);
+      contact.held = contact.done = true;
+      activate(id, true);
+      if (id === 'Backspace') contact.timer = setTimeout(hold, backspaceInterval);
+    }, holdDelay);
+  }
+  // Suppress legacy touch-generated mouse events, including clicks without touch metadata.
+  board.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+  board.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || !open || saving || touches.has(event.pointerId)) return;
+    event.preventDefault();
+    const waiting = [...touches.values()].filter(contact => !contact.done);
+    // Shift or ?123 still held down applies to this key. Any other key types first, and this
+    // one keeps the glyph it showed, even if typing the first one closes the symbol page.
+    const chord = waiting.some(contact => layerKeys.has(contact.key.id));
+    if (chord) waiting.forEach(commit);
+    const key = nearestKey(event.clientX, event.clientY);
+    const { mode } = typing, shown = typing.keyValue(key.id);
+    if (!chord) waiting.forEach(commit);
+    const contact = {
+      pointer: event.pointerId, at: event.timeStamp, layer: layerRevision, held: false, done: false,
+      glyph: mode === typing.mode ? undefined : shown,
+    };
+    touches.set(contact.pointer, contact);
+    buzz(false);
+    landOn(key, contact);
+    waitForHold(contact);
+  });
+  board.addEventListener('pointermove', event => {
+    const contact = touches.get(event.pointerId);
+    if (!contact) return;
+    const { clientX: x, clientY: y } = event, { key } = contact;
+    if (distanceTo(key.button.getBoundingClientRect(), x, y) <= touchSlop) return;
+    if (contact.held) return endTouch(contact, true);
+    if (contact.done || event.timeStamp - contact.at < settleDelay) return;
+    if (distanceTo(board.getBoundingClientRect(), x, y) > escapeDistance) return endTouch(contact, true);
+    if (key.id === 'Space') return;
+    if (!typesGlyph(key)) return endTouch(contact, true);
+    const next = nearestKey(x, y, typesGlyph);
+    if (next === key) return;
+    leave(contact, true);
+    contact.glyph = undefined;
+    landOn(next, contact);
+  });
+  board.addEventListener('pointerup', event => {
+    const contact = touches.get(event.pointerId);
+    if (contact) endTouch(contact, false);
+  });
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    board.addEventListener(name, event => {
+      const contact = touches.get(event.pointerId);
+      if (contact) endTouch(contact, true);
+    });
+  }
+
   const listeners = new AbortController();
   reducedMotion.addEventListener('change', event => {
     if (event.matches) for (const key of keys.values()) key.stopMotion();
@@ -497,6 +623,9 @@ export async function mountPhoneKeyboard(host, {
   observer.observe(panel);
   return {
     close: () => setOpen(false),
+    /** 'timed' takes a length, 'fixed' is on or off, 'none' has no haptics. */
+    haptics: canVibrate ? 'timed' : tick ? 'fixed' : 'none',
+    setHaptic(ms) { haptic = ms; },
     launcherRect: () => launcher.getBoundingClientRect(),
     destroy() {
       listeners.abort();

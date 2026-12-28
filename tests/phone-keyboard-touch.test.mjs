@@ -126,7 +126,8 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     }
     assert.equal(await value(), 'as'.repeat(6));
 
-    for (const [first, second, expected] of [[a, s, 'as'], [s, a, 'sa']]) {
+    // Overlapping thumbs type in the order they landed, whichever lifts first.
+    for (const [first, second] of [[a, s], [s, a]]) {
       await clear();
       await evaluate('releases.length = 0');
       for (let i = 0; i < 6; i++) {
@@ -136,11 +137,10 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
         assert.deepEqual(await pressed(), ['KeyA', 'KeyS']);
         assert.equal(await evaluate("keyboard.querySelector('.key-preview').textContent"), 's');
         await up(first);
-        assert.equal(await value(), expected.repeat(i) + expected[0]);
         await up(second);
         assert.deepEqual(await pressed(), []);
       }
-      assert.equal(await value(), expected.repeat(6));
+      assert.equal(await value(), 'as'.repeat(6));
       assert.deepEqual(await evaluate('releases'), Array.from({ length: 12 }, () => [true, 'touch']));
     }
 
@@ -157,13 +157,50 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await down(a);
     await touch('touchCancel');
     assert.deepEqual(await pressed(), []);
+    assert.equal(await value(), '');
+
+    // A quick drift keeps the key. A slow slide chooses the key under the finger.
+    const glyph = () => evaluate("keyboard.querySelector('.key-preview').textContent");
     await down(a);
-    await down(s);
-    await move({ ...a, y: a.y - 55 });
-    await move(a);
-    await up(a);
-    await up(s);
+    await move({ ...a, x: a.x + 30 });
+    await up({ ...a, x: a.x + 30 });
+    assert.equal(await value(), 'a');
+    await clear();
+    await down(a);
+    await delay(200);
+    await move({ ...a, x: s.x });
+    assert.equal(await glyph(), 's');
+    assert.deepEqual(await pressed(), ['KeyS']);
+    await up({ ...a, x: s.x });
     assert.equal(await value(), 's');
+    // Leaving the keyboard is how to take a press back.
+    await down(a);
+    await delay(200);
+    await move({ ...a, y: a.y - 200 });
+    assert.deepEqual(await pressed(), []);
+    await up({ ...a, y: a.y - 200 });
+    assert.equal(await value(), 's');
+    // Every point on the board belongs to a key: between rows, and beside the middle row.
+    const row = await evaluate("[key('KeyA').getBoundingClientRect().bottom, key('KeyZ').getBoundingClientRect().top]");
+    assert.ok(row[1] - row[0] > 3);
+    await clear();
+    await tap({ ...a, y: row[0] + 1 });
+    await tap({ ...(await point('KeyZ', 1)), y: row[1] - 1 });
+    await tap({ ...a, x: await evaluate("key('KeyA').getBoundingClientRect().left - 8") });
+    assert.equal(await value(), 'aza');
+    // Shift covers one letter even when the next lands early, and ?123 works as a chord.
+    await clear();
+    const rolled = async (one, two) => {
+      const [p, q] = [await point(one, 1), await point(two, 2)];
+      await down(p); await down(q); await up(p); await up(q);
+    };
+    await tap(await point('Shift', 1));
+    await rolled('KeyT', 'KeyH');
+    await rolled('Symbols', 'KeyQ');
+    await rolled('Symbols', 'KeyE');
+    assert.equal(await value(), 'Th1e');
+    await clear();
+    await tap(s);
 
     const edge = await evaluate("key('KeyA').getBoundingClientRect().right + 4");
     await down(a);
@@ -286,7 +323,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await down(slash);
     await up(slash);
     await up(symbolA);
-    assert.equal(await value(), 'AS10/');
+    assert.equal(await value(), 'AS10@/');
     assert.equal(await evaluate("key('SymbolExtra').hidden"), true);
     assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Shift, Caps Lock on');
 
@@ -298,7 +335,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await tap(a);
     await tap(shift);
     await tap(s);
-    assert.equal(await value(), 'AS10/√As');
+    assert.equal(await value(), 'AS10@/√As');
 
     // The same component is hosted by X-Ray. Exercise actual launcher clicks and
     // obstacle placement across roomy, narrow, and short viewports.

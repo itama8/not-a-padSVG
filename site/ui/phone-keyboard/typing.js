@@ -35,7 +35,7 @@ export function createPhoneKeyboardTyping() {
     lastShiftTap = -Infinity;
   }
 
-  function activate(id, { value, start, end }, { held = false, alternate, now = performance.now() } = {}) {
+  function activate(id, { value, start, end }, { held = false, alternate, glyph: pressed, now = performance.now() } = {}) {
     if (id === 'Shift') {
       if (symbolPages[mode]) {
         mode = mode === 'symbols' ? 'moreSymbols' : 'symbols';
@@ -62,6 +62,8 @@ export function createPhoneKeyboardTyping() {
       return { type: 'replace', text: '', start: start === end ? previous : start, end };
     }
 
+    // A key pressed on a layer that has since closed still types what it showed.
+    if (pressed !== undefined) return { type: 'replace', text: pressed, start, end };
     const glyph = keyValue(id);
     const text = fixedKeys.get(id) ?? (held ? alternate : glyph);
     if (text === undefined) return;
