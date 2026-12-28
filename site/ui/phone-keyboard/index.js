@@ -1,5 +1,5 @@
-import { createPhoneKeyboardTyping } from './typing.js?v=1.7.0';
-import { stepCaret, revealCaret } from './caret.js?v=1.7.0';
+import { createPhoneKeyboardTyping } from './typing.js?v=1.7.1';
+import { stepCaret, revealCaret } from './caret.js?v=1.7.1';
 
 // The export script embeds the same SVG for hosts that load from a local file.
 const embeddedArtwork = null;
@@ -106,6 +106,7 @@ const styles = `
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .words button:active { background: color-mix(in srgb, currentColor 10%, transparent); }
   .words button[data-chosen] { font-weight: 650; color: var(--keyboard-accent, currentColor); }
+  .words button[data-taken] { font-weight: 650; background: color-mix(in srgb, var(--keyboard-accent, currentColor) 18%, transparent); }
   .words button:focus-visible { outline: 1px dashed currentColor; outline-offset: -2px; }
   .trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity 160ms; }
   .trail polyline { fill: none; stroke: var(--keyboard-accent, currentColor); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
@@ -149,7 +150,7 @@ const styles = `
 `;
 
 export const phoneKeyboardMotion = { duration, easing };
-export const phoneKeyboardVersion = '1.7.0';
+export const phoneKeyboardVersion = '1.7.1';
 
 function makeLauncher(artwork) {
   const svg = artwork.cloneNode(false);
@@ -410,12 +411,24 @@ export async function mountPhoneKeyboard(host, {
     if (externalInput) input.dispatchEvent(new Event('input', { bubbles: true }));
     revealCaret(input);
   }
+  // A tapped suggestion is settled, so it shows as pressed, fades and leaves the row empty.
+  let taken = null;
+  function take(button) {
+    offer([]);
+    button.textContent = recent.word;
+    button.toggleAttribute('data-taken', true);
+    const fade = taken = button.animate([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' });
+    fade.onfinish = () => { if (taken === fade) offer([]); };
+  }
   function offer(words, chosen) {
+    taken?.cancel();
+    taken = null;
     // The best guess sits in the middle, under neither thumb's corner.
     [1, 0, 2].forEach((slot, rank) => {
       const button = choices[slot], word = words[rank] ?? '';
       button.textContent = word;
       button.disabled = !word;
+      button.removeAttribute('data-taken');
       button.toggleAttribute('data-chosen', Boolean(word) && word === chosen);
     });
   }
@@ -425,7 +438,11 @@ export async function mountPhoneKeyboard(host, {
   }
   function refreshWords() {
     if (!suggest?.usable) return;
-    if (isRecent()) return offer(recent.words, recent.word);
+    if (isRecent()) {
+      if (!recent.accepted) offer(recent.words, recent.word);
+      else if (!taken) offer([]);
+      return;
+    }
     settle();
     recent = null;
     const current = wordAtCaret();
@@ -436,13 +453,16 @@ export async function mountPhoneKeyboard(host, {
   function swipeWord(points) {
     if (isRecent()) settle(); else { settle(); settleTyped(); }
     const previous = wordBefore(input.selectionStart) ?? (wordAtCaret()?.word.toLowerCase() ?? null);
-    const words = suggest.swipe(points, previous);
-    if (!words.length) return false;
+    const found = suggest.swipe(points, previous, 6);
+    if (!found.length) return false;
     const { value, selectionStart: start, selectionEnd: end } = input, before = value.slice(0, start);
     const { shift } = typing;
     const sentence = /(?:^|[.!?]\s*|\n\s*)$/.test(before);
-    const cased = words.map(word => shift === 'locked' ? word.toUpperCase()
-      : shift === 'once' || sentence ? word[0].toUpperCase() + word.slice(1) : word);
+    const dress = word => shift === 'locked' ? word.toUpperCase()
+      : shift === 'once' || sentence ? word[0].toUpperCase() + word.slice(1) : word;
+    // A capital can make two words the same, such as beck and Beck.
+    const words = found.filter((word, i) => found.findIndex(other => dress(other) === dress(word)) === i).slice(0, 3);
+    const cased = words.map(dress);
     const lead = /[^\s("[{/@#*_-]$/.test(before) ? ' ' : '';
     replace(lead + cased[0] + (/^[A-Za-z0-9]/.test(value.slice(end)) ? ' ' : ''), start, end);
     const from = start + lead.length;
@@ -462,11 +482,11 @@ export async function mountPhoneKeyboard(host, {
       if (!word || !target || saving) return;
       const { plain, points, previous, tapped } = swiped ? recent : { tapped: target.word, previous: wordBefore(target.start) };
       replace(word, target.start, target.end);
-      recent = { plain, points, previous, tapped, start: target.start, end: target.start + word.length, word, lead: swiped ? recent.lead : 0,
+      recent = { plain, points, previous, tapped, start: target.start, end: target.start + word.length, word, accepted: true, lead: swiped ? recent.lead : 0,
         words: swiped ? recent.words : [...choices].map(choice => choice.textContent).filter(Boolean) };
       recent.plain ??= recent.words;
       buzz(false); buzz(true);
-      refreshWords();
+      take(button);
       if (input.getRootNode().activeElement !== input) input.focus({ preventScroll: true });
     });
   });

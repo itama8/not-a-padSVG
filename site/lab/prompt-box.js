@@ -32,7 +32,7 @@ const peek = node('div', { className: 'pbl-peek' });
 const work = node('div', { className: 'pbl-work' });
 
 // Words from the project, so swiping finds them ahead of everyday look-alikes.
-const jargon = 'Sushi Omakase manhole sewer invert inverts slope slopes gradient pipe pipes outfall culvert chainage catchment velocity diameter topsoil backfill steepen tank clarifier sludge influent effluent weir headloss'.split(' ');
+const jargon = 'Sushi Omakase manhole sewer invert inverts slope slopes gradient pipe pipes outfall culvert chainage catchment velocity diameter topsoil backfill steepen tank clarifier sludge influent effluent weir headloss localhost'.split(' ');
 const box = createPromptBox(stage, {
   learner,
   words: [...jargon, ...cards.flatMap(card => card.name.split(' '))],
