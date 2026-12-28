@@ -21,8 +21,9 @@ def replace_once(source, marker, replacement):
 
 
 typing = replace_once(typing, "export function createPhoneKeyboardTyping(", "function createPhoneKeyboardTyping(")
+typing = replace_once(typing, "export const pageKeys =", "const pageKeys =")
 typing = replace_once(typing, "export function wordStart(", "function wordStart(")
-module = replace_once(module, "import { createPhoneKeyboardTyping } from './typing.js?v=1.8.1';", typing.rstrip())
+module = replace_once(module, "import { createPhoneKeyboardTyping, pageKeys } from './typing.js?v=1.8.1';", typing.rstrip())
 for name in ("stepCaret", "revealCaret"):
     caret = replace_once(caret, f"export function {name}(", f"function {name}(")
 module = replace_once(module, "import { stepCaret, revealCaret } from './caret.js?v=1.8.1';", caret.rstrip())

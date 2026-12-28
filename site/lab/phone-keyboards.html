@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Phone keyboards lab · not-a-padSVG</title>
+  <link rel="stylesheet" href="./lab.css">
+  <style>
+    :root[data-scheme="light"] { color-scheme: light; }
+    :root[data-scheme="dark"] { color-scheme: dark; }
+    #keyboards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); align-items: start; margin-top: 18px; }
+    #keyboards[data-size="small"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+    .art { --keyboard-ink: CanvasText; max-width: 400px; margin: 0 auto 12px; }
+    [data-size="small"] .art { max-width: 160px; }
+    .lab-card h2 { font-size: 14px; margin: 0 0 2px; }
+    .lab-card p + p, .lab-card details { margin-top: 8px; }
+    .lab-card details { font-size: 12px; line-height: 1.5; }
+    .lab-card summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+    .lab-card summary::before { content: "+"; width: 1.4em; }
+    .lab-card details[open] summary::before { content: "−"; }
+    .lab-card ul { margin: 8px 0 0; padding-left: 1.4em; }
+    .lab-card a { color: inherit; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body class="lab">
+  <p class="lab-crumbs"><a href="./index.html">Labs</a> / <span aria-current="page">Phone keyboards</span></p>
+  <div class="lab-head">
+    <h1>Phone keyboards</h1>
+    <nav aria-label="Labs"><a href="keyboard.html">Keyboard integration</a> · <a href="keyboard-motion.html">Direct keyboard</a></nav>
+  </div>
+  <p class="lab-lede">
+    <strong>Tests:</strong> whether widely used phone keyboards stay recognizable in one drawing style.
+    <strong>Try:</strong> compare the bottom rows, step through the symbol and emoji pages, then switch size and color scheme.
+    <strong>Good:</strong> you can name each keyboard from its rows and bottom keys alone, without a logo.
+  </p>
+  <div class="lab-controls">
+    <div class="field">
+      <span><label for="page">Page</label></span>
+      <select id="page"><option value="letters">Letters</option><option value="symbols">Symbols</option><option value="symbols-2">More symbols</option><option value="emoji">Emoji</option></select>
+    </div>
+    <div class="field">
+      <span><label for="size">Size</label></span>
+      <select id="size"><option value="full">Full, up to 400px</option><option value="small">Small, 160px</option></select>
+    </div>
+    <div class="field">
+      <span id="scheme-label">Color scheme</span>
+      <button id="scheme" type="button" aria-describedby="scheme-label"></button>
+    </div>
+  </div>
+  <p id="status" class="lab-status" role="status">Loading keyboards…</p>
+  <div id="keyboards" class="lab-grid" data-size="full"></div>
+  <p class="lab-hint">Every board is drawn 400 wide, so heights compare as they would on phones of equal width. These are pictures. To type on them, use <a href="phone-keyboards-typing.html">Type on phone keyboards</a>. Emoji are text, so they use this device’s own emoji font. Data: <code>site/reference/phone-keyboards/layouts.json</code> · build: <code>scripts/build-phone-keyboards.py</code>.</p>
+  <script type="module">
+    import { announce, bindSchemeToggle } from './lab.js';
+
+    const base = new URL('../reference/', import.meta.url);
+    const grid = document.querySelector('#keyboards');
+    const status = document.querySelector('#status');
+    const load = async path => {
+      const response = await fetch(new URL(path, base));
+      if (!response.ok) throw new Error(`${path}: ${response.status}`);
+      return response.text();
+    };
+    const element = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+
+    function card(board, svg) {
+      const article = document.createElement('article');
+      article.className = 'lab-card';
+      if (svg) {
+        const art = document.createElement('div');
+        art.className = 'art';
+        // The original artwork's styles and ids are not scoped, so each board gets its own root.
+        const root = art.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>svg { display: block; width: 100%; height: auto; }</style>';
+        root.append(document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true));
+        article.append(art);
+      }
+      article.append(element('h2', board.title ? `${board.name}: ${board.title}` : board.name));
+      if (!svg) {
+        article.append(element('p', `Not drawn. ${board.missing}`));
+        return article;
+      }
+      article.append(element('p', board.version), element('p', board.summary));
+      if (board.basis) {
+        const details = document.createElement('details');
+        const sources = document.createElement('ul');
+        for (const [label, href] of board.sources) {
+          const item = document.createElement('li');
+          item.append(Object.assign(element('a', label), { href }));
+          sources.append(item);
+        }
+        details.append(element('summary', 'Sources and doubts'), element('p', board.basis),
+          element('p', `Unsure: ${board.unsure}`), sources);
+        article.append(details);
+      }
+      return article;
+    }
+
+    /** What to show for each keyboard on one page: its board, or a note that the page is missing. */
+    function boardsFor(keyboards, page) {
+      if (page === 'letters') return [
+        { name: 'Current artwork', version: 'phone-keyboard.svg, unchanged', path: 'phone-keyboard.svg',
+          summary: 'The starting point, for comparison. Its row and key spacing already match Gboard’s default.' },
+        ...keyboards.map(keyboard => ({ ...keyboard, path: `phone-keyboards/${keyboard.id}.svg` })),
+      ];
+      return keyboards.map(keyboard => {
+        const found = keyboard.pages?.find(candidate => candidate.page === page);
+        return found ? { ...keyboard, ...found, path: `phone-keyboards/${keyboard.id}-${page}.svg` }
+          : { name: keyboard.name, missing: keyboard.missing };
+      });
+    }
+
+    bindSchemeToggle(document.querySelector('#scheme'));
+    const size = document.querySelector('#size');
+    const resize = () => { grid.dataset.size = size.value; };
+    size.addEventListener('change', resize);
+    resize();
+
+    const page = document.querySelector('#page');
+    const requested = new URLSearchParams(location.search).get('page');
+    if ([...page.options].some(option => option.value === requested)) page.value = requested;
+    let keyboards;
+    async function show() {
+      const chosen = page.value;
+      try {
+        keyboards ??= JSON.parse(await load('phone-keyboards/layouts.json')).keyboards;
+        const boards = boardsFor(keyboards, chosen);
+        const art = await Promise.all(boards.map(board => board.path && load(board.path)));
+        if (chosen !== page.value) return;
+        grid.replaceChildren(...boards.map((board, index) => card(board, art[index])));
+        const drawn = boards.filter(board => board.path).length;
+        announce(status, chosen === 'letters' ? `${keyboards.length} keyboards beside the current artwork.`
+          : `${page.selectedOptions[0].text}: ${drawn} of ${keyboards.length} keyboards drawn.`);
+      } catch (error) {
+        announce(status, `Couldn’t load the keyboards (${error.message}). Serve the site over HTTP.`);
+      }
+    }
+    page.addEventListener('change', show);
+    show();
+  </script>
+</body>
+</html>

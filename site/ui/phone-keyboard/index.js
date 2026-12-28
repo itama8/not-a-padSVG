@@ -1,4 +1,4 @@
-import { createPhoneKeyboardTyping } from './typing.js?v=1.8.1';
+import { createPhoneKeyboardTyping, pageKeys } from './typing.js?v=1.8.1';
 import { stepCaret, revealCaret } from './caret.js?v=1.8.1';
 import { createEmojiPanel, emojiStyles } from './emoji.js?v=1.8.1';
 
@@ -32,6 +32,7 @@ const sendArtwork = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="fals
 </svg>`;
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const cropTop = 44;
+const boardHeight = 238;
 const duration = 220;
 const easing = 'cubic-bezier(.2,.7,.2,1)';
 const pressDuration = 55;
@@ -51,7 +52,14 @@ const caretStart = 10;
 const caretStartQuick = 26;
 const caretStep = 9;
 const letterKey = id => /^Key[A-Z]$/.test(id);
-const layerKeys = new Set(['Shift', 'Symbols', 'Emoji']);
+const layerKeys = new Set(['Shift', 'Symbols', 'MoreSymbols', 'Letters', 'Emoji']);
+// Keys a phone layout can have that act without typing a mark of their own.
+const actionKeys = new Set(['Shift', 'Backspace', 'Enter', 'Space', 'Tab']);
+const pageModes = { letters: 'letters', symbols: 'symbols', 'symbols-2': 'moreSymbols', emoji: 'emoji' };
+// Keys for number pages no layout has drawn yet.
+const undrawnPages = new Set(['Numbers', 'NumberPad']);
+// In a phone layout, blank space this far from every key belongs to none of them.
+const layoutReach = 30;
 const holdDelay = 450;
 // Held Backspace deletes a word at a time: slow enough at first to stop on the right one.
 const wordInterval = held => Math.max(130, 260 - held * 30);
@@ -83,7 +91,7 @@ const styles = `
     outline: 1px dashed currentColor; outline-offset: 1px;
   }
   .panel { position: absolute; inset-block-end: 0; inset-inline: 0; margin-inline: auto;
-    width: min(100%, 29rem, max(9rem, calc((100cqh - 86px) * 1.12))); }
+    width: min(100%, 29rem, max(9rem, calc((100cqh - 86px) * var(--board-fit, 1.12)))); }
   .surface { opacity: 0; visibility: hidden; transform: translateY(8px);
     transition: opacity ${duration}ms ${easing}, transform ${duration}ms ${easing}, visibility 0ms ${duration}ms;
     background: var(--keyboard-paper, Canvas); border-radius: 12px 12px 0 0; }
@@ -111,7 +119,14 @@ const styles = `
   .words button:focus-visible { outline: 1px dashed currentColor; outline-offset: -2px; }
   .trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity 160ms; }
   .trail polyline { fill: none; stroke: var(--keyboard-accent, currentColor); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
-  .board { position: relative; }
+  .board, .page { position: relative; }
+  /* A phone layout keeps its own strip above the keys, and suggestions take its place while there are any. */
+  .deck[data-layout] .words { position: absolute; z-index: 2; inset-block-start: 0; inset-inline: 0; }
+  .deck[data-layout]:not([data-words]) .words { display: none; }
+  .deck[data-words] .page :is(.suggestions, [data-strip]) { visibility: hidden; }
+  .deck[data-words] .hit[data-strip] { visibility: hidden; }
+  .board svg [data-missing] { opacity: .35; }
+  .hit[aria-disabled="true"] { cursor: default; }
   .board svg { display: block; width: 100%; height: auto; pointer-events: none; }
   .hit { position: absolute; background: transparent; color: inherit; border: 0; padding: 0;
     border-radius: 5px; cursor: pointer; touch-action: none; }
@@ -156,15 +171,15 @@ const styles = `
 export const phoneKeyboardMotion = { duration, easing };
 export const phoneKeyboardVersion = '1.8.1';
 
-function makeLauncher(artwork) {
+function makeLauncher(artwork, top = cropTop, tall = boardHeight) {
   const svg = artwork.cloneNode(false);
   svg.removeAttribute('role');
   svg.removeAttribute('aria-labelledby');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('viewBox', '0 44 400 238');
+  svg.setAttribute('viewBox', `0 ${top} 400 ${tall}`);
   const outline = artwork.querySelector('.board-outline').cloneNode();
-  outline.setAttribute('y', '46');
-  outline.setAttribute('height', '234');
+  outline.setAttribute('y', top + 2);
+  outline.setAttribute('height', tall - 4);
   outline.setAttribute('rx', '28');
   outline.setAttribute('fill', 'none');
   outline.setAttribute('stroke', 'currentColor');
@@ -199,19 +214,23 @@ export async function mountPhoneKeyboard(host, {
   haptic = 0,
   // From suggest.js. Turns on swipe typing and the row of suggestions.
   suggest,
+  // A phone's own keyboard, from layout.js. Its pages replace the built-in artwork.
+  layout,
   // { load, save } for the emoji used last and the skin tone. Without it they last until the page closes.
   emojiMemory,
   restoreFocus,
 } = {}) {
-  const source = embeddedArtwork ?? await (artworkRequest ??= fetch(new URL(
+  const source = layout ? layout.pages.letters : embeddedArtwork ?? await (artworkRequest ??= fetch(new URL(
     `../../reference/phone-keyboard.svg?v=${phoneKeyboardVersion}`, import.meta.url,
   ))
     .then(response => {
       if (!response.ok) throw new Error(`Could not load phone keyboard artwork (${response.status}).`);
       return response.text();
     }));
-  const artwork = document.importNode(new DOMParser().parseFromString(source, 'image/svg+xml').documentElement, true);
-  const root = host.attachShadow({ mode: 'open' });
+  const parse = text => document.importNode(new DOMParser().parseFromString(text, 'image/svg+xml').documentElement, true);
+  const artwork = parse(source);
+  // A destroyed keyboard leaves its emptied root behind, and an element can only be given one.
+  const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   root.innerHTML = `<style>${styles}</style>
     ${externalLauncher ? '' : '<button class="launcher" type="button" aria-label="Open keyboard" aria-controls="panel"></button>'}
     <section class="panel" id="panel" aria-label="Keyboard" inert>
@@ -236,46 +255,121 @@ export async function mountPhoneKeyboard(host, {
   const close = root.querySelector('.close');
   const error = root.querySelector('.error');
   const board = root.querySelector('.board');
+  const deck = root.querySelector('.deck');
+  deck.toggleAttribute('data-layout', Boolean(layout));
   const preview = root.querySelector('.key-preview');
   // Where the keys type: the host's field, or the emoji search while that is open.
   let field = input;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const launcherArt = makeLauncher(artwork);
+
+  // One view per page. The built-in artwork is a single page whose keys change what they say.
+  const views = new Map();
+  function addView(mode, art, top, tall, strip = 0) {
+    const outline = art.querySelector('.board-outline');
+    outline.setAttribute('y', top + 1);
+    outline.setAttribute('height', tall - 2);
+    art.setAttribute('viewBox', `0 ${top} 400 ${tall}`);
+    art.setAttribute('aria-hidden', 'true');
+    const page = document.createElement('div');
+    page.className = 'page';
+    page.append(art);
+    board.append(page);
+    const keys = new Map();
+    for (const cap of art.querySelectorAll('[data-key]')) {
+      const { key } = cap.dataset;
+      const symbolOffset = Number(cap.closest('[data-symbol-offset]')?.dataset.symbolOffset ?? 0);
+      const emojiDrop = Number(cap.closest('[data-emoji-drop]')?.dataset.emojiDrop ?? 0);
+      const rect = cap.querySelector('rect');
+      const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(rect.getAttribute(name)));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hit';
+      button.dataset.key = key;
+      button.toggleAttribute('data-strip', Boolean(cap.closest('[data-strip]')));
+      Object.assign(button.style, {
+        left: `${(x - 2) / 4}%`, width: `${(width + 4) / 4}%`,
+        top: `${(y - top - 2) / tall * 100}%`,
+        height: `${(height + 4) / tall * 100}%`,
+      });
+      const legend = cap.querySelector('.key-legend');
+      const altLegend = cap.querySelector('.alternate');
+      keys.set(key, { id: key, contacts: new Map(), button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
+        symbolOffset, symbolOnly: cap.hasAttribute('data-symbol-only'),
+        y, emojiDrop, emojiOnly: cap.hasAttribute('data-emoji-only'),
+        previewY: `${(y - top) / tall * 100}%` });
+      page.append(button);
+    }
+    views.set(mode, { page, keys, strip: strip / tall });
+  }
+  /** Prepares one page of a phone layout, and returns what each of its keys types. */
+  function addLayoutPage(mode, art) {
+    const caps = [...art.querySelectorAll('[data-key]')];
+    const tall = Number(art.getAttribute('viewBox').split(' ')[3]);
+    const drawnStrip = art.querySelector('.suggestions');
+    // Word strips hold sample words. Real suggestions replace them, or the space goes.
+    const tools = drawnStrip && !drawnStrip.querySelector('text');
+    const first = Math.min(...caps.filter(cap => !cap.closest('[data-strip]')).map(cap => Number(cap.querySelector('rect').getAttribute('y'))));
+    if (drawnStrip && !tools) drawnStrip.remove();
+    const top = drawnStrip && !tools && !suggest ? first - 8 : 0;
+    addView(mode, art, top, tall - top, drawnStrip && !top ? first - 4 : 0);
+    const { keys } = views.get(mode), types = {};
+    for (const key of keys.values()) {
+      const { id, cap, legend } = key, text = cap.classList.contains('emoji') ? cap.textContent.trim() : legend?.textContent;
+      if (id === 'Shift') {
+        const mark = document.createElementNS(svgNamespace, 'path'), [x, y] = ['x', 'y'].map(name => Number(cap.querySelector('use').getAttribute(name)));
+        mark.setAttribute('d', `M${x + 6} ${y + 23}h8`);
+        mark.setAttribute('class', 'icon caps-mark');
+        cap.append(mark);
+      } else if (undrawnPages.has(id)) {
+        key.inert = true;
+        cap.toggleAttribute('data-missing', true);
+      } else if (id in pageKeys) {
+        const there = Object.entries(pageModes).some(([page, name]) => name === pageKeys[id] && layout.pages[page]);
+        key.inert = !there;
+        cap.toggleAttribute('data-missing', !there);
+      } else if (!actionKeys.has(id)) {
+        // Search, GIF, dictation and the like are drawn but have nothing behind them here.
+        if (text && [...graphemes.segment(text)].length === 1) types[id] = text;
+        else key.inert = true;
+      }
+      // A held key types one mark, so a hint such as ",!?" is only a picture.
+      if (key.alt && [...graphemes.segment(key.alt)].length !== 1) key.alt = undefined;
+      if (id === 'Space' && !legend) {
+        key.legend = document.createElementNS(svgNamespace, 'text');
+        key.legend.setAttribute('class', 'key-legend');
+        const rect = cap.querySelector('rect');
+        key.legend.setAttribute('x', key.x + key.width / 2);
+        key.legend.setAttribute('y', Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 + 4.5);
+        cap.append(key.legend);
+      }
+      const name = id.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+      key.name = types[id] ?? name[0].toUpperCase() + name.slice(1);
+      key.button.setAttribute('aria-label', key.name);
+      if (key.inert) key.button.setAttribute('aria-disabled', 'true');
+    }
+    return types;
+  }
+  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+  let pages;
+  if (layout) {
+    pages = {};
+    for (const [name, mode] of Object.entries(pageModes)) {
+      if (layout.pages[name]) pages[mode] = addLayoutPage(mode, name === 'letters' ? artwork : parse(layout.pages[name]));
+    }
+    const heights = [...views.values()].map(view => Number(view.page.querySelector('svg').getAttribute('viewBox').split(' ')[3]));
+    panel.style.setProperty('--board-fit', .9 * 400 / Math.max(...heights));
+  } else {
+    artwork.querySelector('.suggestions').remove();
+    addView('letters', artwork, cropTop, boardHeight);
+  }
+  const [, launcherTop, , launcherTall] = artwork.getAttribute('viewBox').split(' ').map(Number);
+  const launcherArt = makeLauncher(artwork, launcherTop, launcherTall);
   launcher.append(launcherArt);
   launcher.setAttribute('aria-expanded', 'false');
-
-  artwork.querySelector('.suggestions').remove();
-  artwork.querySelector('.board-outline').setAttribute('y', cropTop + 1);
-  artwork.querySelector('.board-outline').setAttribute('height', 280 - cropTop);
-  artwork.setAttribute('viewBox', `0 ${cropTop} 400 ${282 - cropTop}`);
-  artwork.setAttribute('aria-hidden', 'true');
-  board.append(artwork);
-
   const symbolRows = artwork.querySelectorAll('[data-symbol-offset]'), emojiRows = artwork.querySelectorAll('[data-emoji-drop]');
-  const keys = new Map();
-  for (const cap of artwork.querySelectorAll('[data-key]')) {
-    const { key } = cap.dataset;
-    const symbolOffset = Number(cap.closest('[data-symbol-offset]')?.dataset.symbolOffset ?? 0);
-    const emojiDrop = Number(cap.closest('[data-emoji-drop]')?.dataset.emojiDrop ?? 0);
-    const outline = cap.querySelector('rect');
-    const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(outline.getAttribute(name)));
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'hit';
-    button.dataset.key = key;
-    Object.assign(button.style, {
-      left: `${(x - 2) / 4}%`, width: `${(width + 4) / 4}%`,
-      top: `${(y - cropTop - 2) / (282 - cropTop) * 100}%`,
-      height: `${(height + 4) / (282 - cropTop) * 100}%`,
-    });
-    const legend = cap.querySelector('.key-legend');
-    const altLegend = cap.querySelector('.alternate');
-    keys.set(key, { id: key, contacts: new Map(), button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
-      symbolOffset, symbolOnly: cap.hasAttribute('data-symbol-only'),
-      y, emojiDrop, emojiOnly: cap.hasAttribute('data-emoji-only'),
-      previewY: `${(y - cropTop) / (282 - cropTop) * 100}%` });
-    board.append(button);
-  }
+  // The keys of the page on show.
+  let { keys, strip } = views.get('letters');
+  const everyKey = () => [...views.values()].flatMap(view => [...view.keys.values()]);
 
   // iOS has no vibration API, but Safari ticks when a switch control flips. That tick has one
   // fixed strength, and needs a finished touch, so it comes on release instead of on press.
@@ -298,11 +392,32 @@ export async function mountPhoneKeyboard(host, {
   let layerRevision = 0;
   let previewContact, previewTimer;
   const touches = new Map();
-  const typing = createPhoneKeyboardTyping();
+  const typing = createPhoneKeyboardTyping(pages);
 
   const emojiKeys = new Set(['Symbols', 'Search', 'Space', 'Period', 'Backspace']);
   const alternateOf = key => typing.alternateFor(key.id, key.alt);
+  function updateLayout() {
+    const { mode, shift } = typing;
+    ({ keys, strip } = views.get(mode));
+    for (const [name, view] of views) view.page.hidden = name !== mode;
+    const shiftKey = keys.get('Shift');
+    if (shiftKey) {
+      shiftKey.cap.dataset.shift = shift;
+      shiftKey.cap.querySelector('.caps-mark').style.display = shift === 'locked' ? '' : 'none';
+      shiftKey.button.setAttribute('aria-pressed', String(shift !== 'off'));
+      shiftKey.button.setAttribute('aria-label', shift === 'locked' ? 'Shift, Caps Lock on' : 'Shift');
+    }
+    for (const [id, key] of keys) {
+      if (id === 'Backspace') key.button.setAttribute('aria-label', 'Backspace, hold to delete words');
+      const value = typing.keyValue(id);
+      if (value === undefined) continue;
+      // Boards without Shift, such as Sogou's, print capitals and type small letters.
+      if (letterKey(id) && shiftKey) key.legend.textContent = value;
+      key.button.setAttribute('aria-label', mode === 'letters' && key.alt ? `${value}, hold for ${key.alt}` : value);
+    }
+  }
   function updateKeys() {
+    if (layout) return updateLayout();
     const { mode, shift, isSymbols } = typing, isEmoji = mode === 'emoji';
     board.toggleAttribute('data-symbols', isSymbols);
     for (const row of symbolRows) {
@@ -364,7 +479,7 @@ export async function mountPhoneKeyboard(host, {
       for (const contact of touches.values()) clearTimeout(contact.timer);
       touches.clear();
       showCaretMode();
-      for (const key of keys.values()) key.clearPress();
+      for (const key of everyKey()) key.clearPress();
       hidePreview();
     }
     panel.toggleAttribute('data-open', open);
@@ -437,12 +552,14 @@ export async function mountPhoneKeyboard(host, {
   let taken = null;
   function take(button) {
     offer([]);
+    if (layout) deck.toggleAttribute('data-words', strip > 0);
     button.textContent = recent.word;
     button.toggleAttribute('data-taken', true);
     const fade = taken = button.animate([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' });
     fade.onfinish = () => { if (taken === fade) offer([]); };
   }
   function offer(words, chosen) {
+    if (layout) deck.toggleAttribute('data-words', words.length > 0 && strip > 0);
     taken?.cancel();
     taken = null;
     // The best guess sits in the middle, under neither thumb's corner.
@@ -520,7 +637,7 @@ export async function mountPhoneKeyboard(host, {
     });
   });
   function measureKeys() {
-    if (!suggest) return;
+    if (!suggest || !keys.has('KeyQ')) return;
     const spot = id => {
       const r = keys.get(id).button.getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2];
@@ -534,9 +651,13 @@ export async function mountPhoneKeyboard(host, {
     }
     suggest.layout(centres);
   }
-  /** Client positions to key widths, from where the keys are now. */
-  function toKeys(points) {
-    const q = keys.get('KeyQ').button.getBoundingClientRect(), pitch = keys.get('KeyW').button.getBoundingClientRect().left - q.left;
+  /** Where the letters are. A swipe keeps this from its start, since the page can change under it. */
+  function letterGrid() {
+    const q = keys.get('KeyQ').button.getBoundingClientRect();
+    return { q, pitch: keys.get('KeyW').button.getBoundingClientRect().left - q.left };
+  }
+  /** Client positions to key widths. */
+  function toKeys(points, { q, pitch }) {
     return points.map(({ x, y, at }) => [(x - q.left - q.width / 2) / pitch, (y - q.top - q.height / 2) / pitch, at - points[0].at]);
   }
 
@@ -547,9 +668,10 @@ export async function mountPhoneKeyboard(host, {
   /* Emoji. The grid types straight into the draft. Search has a field of its own, and while it is
      open every key, swipe and slide goes there. `draftWord` holds the draft's last swiped word meanwhile. */
   let draftWord = null, focusing = false;
-  const emoji = createEmojiPanel(root.querySelector('.deck'), { memory: emojiMemory, onPick: placeEmoji, onClose: () => { leaveSearch(); keepFocus(); } });
+  const emoji = createEmojiPanel(deck, { memory: emojiMemory, onPick: placeEmoji, onClose: () => { leaveSearch(); keepFocus(); } });
   function showGrid(on) {
-    if (on) emoji.showGrid(); else emoji.hide();
+    // A phone layout has its own drawn page of emoji, which updateKeys shows.
+    if (on && !layout) emoji.showGrid(); else emoji.hide();
     // Letters hidden behind the grid had no size to measure.
     if (!on && typing.mode === 'letters') { measureKeys(); if (suggest) placeEarly(); }
   }
@@ -632,7 +754,7 @@ export async function mountPhoneKeyboard(host, {
     const wasEmoji = mode === 'emoji';
     const action = typing.activate(id, {
       value: field.value, start: field.selectionStart, end: field.selectionEnd,
-    }, { held, alternate: keys.get(id).alt, glyph });
+    }, { held, alternate: keys.get(id)?.alt, glyph });
     if (action?.type === 'replace') {
       field.setRangeText(action.text, action.start, action.end, 'end');
       // Scripted edits fire no input event, and a host needs one to follow its own field.
@@ -670,8 +792,8 @@ export async function mountPhoneKeyboard(host, {
     else previewTimer = setTimeout(hidePreview, 135);
   }
 
-  for (const [id, key] of keys) {
-    const { button, cap } = key;
+  for (const key of everyKey()) {
+    const { id, button, cap } = key;
     const { contacts } = key;
     let motion, pointerClick;
     const glyph = () => typing.keyValue(id);
@@ -737,7 +859,7 @@ export async function mountPhoneKeyboard(host, {
 
     // Mouse and pen. Touch is handled once for the whole board, below.
     button.addEventListener('pointerdown', event => {
-      if (event.pointerType === 'touch' || event.button !== 0 || !open || saving || contacts.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || event.button !== 0 || !open || saving || key.inert || contacts.has(event.pointerId)) return;
       event.preventDefault(); // Keep the text selection while using a drawn key.
       pointerClick = undefined;
       const contact = { layer: layerRevision, held: false, timer: undefined };
@@ -762,7 +884,7 @@ export async function mountPhoneKeyboard(host, {
       button.addEventListener(name, event => { if (!isTouch(event)) endContact(event, true); });
     }
     button.addEventListener('click', event => {
-      if (!open || saving || event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
+      if (!open || saving || key.inert || event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
       if (event.detail === 0) {
         // Keyboard and assistive clicks have no pointerdown to start the press.
         if (!contacts.size) {
@@ -789,11 +911,17 @@ export async function mountPhoneKeyboard(host, {
   function nearestKey(x, y, accepts = () => true) {
     let best, least = Infinity;
     for (const key of keys.values()) {
-      if (key.button.hidden || !accepts(key)) continue;
+      if (key.button.hidden || (key.button.hasAttribute('data-strip') && deck.hasAttribute('data-words')) || !accepts(key)) continue;
       const distance = distanceTo(key.button.getBoundingClientRect(), x, y);
       if (distance < least) { best = key; least = distance; }
     }
     return best;
+  }
+  /** In a phone layout, whether a touch is on a toolbar picture or blank space instead of a key. */
+  function missesKeys(key, x, y) {
+    if (!layout) return false;
+    const { top, height } = board.getBoundingClientRect(), distance = distanceTo(key.button.getBoundingClientRect(), x, y);
+    return key.inert || distance > (y < top + height * strip - 4 ? 8 : layoutReach);
   }
   const typesGlyph = key => typing.keyValue(key.id) !== undefined;
   function landOn(key, contact) {
@@ -815,11 +943,11 @@ export async function mountPhoneKeyboard(host, {
     buzz(true);
     activate(contact.key.id, false, contact.glyph);
   }
-  const spaceLegend = keys.get('Space').legend, spaceName = spaceLegend.textContent;
+  const spaces = [...views.values()].flatMap(view => view.keys.get('Space') ?? []).map(({ legend }) => [legend, legend.textContent]);
   function showCaretMode() {
     const on = [...touches.values()].some(contact => contact.caret);
     board.toggleAttribute('data-caret', on);
-    spaceLegend.textContent = on ? '‹   ›' : spaceName;
+    for (const [legend, name] of spaces) legend.textContent = on ? '‹   ›' : name;
   }
   function slideCaret(contact, x, now) {
     if (!contact.caret) {
@@ -863,9 +991,8 @@ export async function mountPhoneKeyboard(host, {
       contact.points.push({ x, y, at });
     if (!contact.swiping) {
       if (contact.done || touches.size > 1) return false;
-      const pitch = keys.get('KeyW').button.getBoundingClientRect().left - keys.get('KeyQ').button.getBoundingClientRect().left;
       const [from] = contact.points;
-      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < swipeStart * pitch) return true;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < swipeStart * contact.grid.pitch) return true;
       contact.swiping = contact.done = true;
       clearTimeout(contact.timer);
       hidePreview();
@@ -887,7 +1014,7 @@ export async function mountPhoneKeyboard(host, {
     trail.style.transition = '';
     trail.style.opacity = '0';
     if (cancelled) return;
-    const points = toKeys(contact.points);
+    const points = toKeys(contact.points, contact.grid);
     if (!suggest.usable) early.push(points);
     else if (swipeWord(points)) { buzz(false); buzz(true); }
   }
@@ -923,16 +1050,19 @@ export async function mountPhoneKeyboard(host, {
     const chord = waiting.some(contact => layerKeys.has(contact.key.id));
     if (chord) waiting.forEach(commit);
     // The keys this finger was heading for are now under the emoji.
-    if (chord && typing.mode === 'emoji') return;
+    if (chord && typing.mode === 'emoji' && !layout) return;
     const key = nearestKey(event.clientX, event.clientY);
+    if (missesKeys(key, event.clientX, event.clientY)) return;
     const { mode } = typing, shown = typing.keyValue(key.id);
     if (!chord) waiting.forEach(commit);
     const contact = {
       pointer: event.pointerId, x: event.clientX, at: event.timeStamp, layer: layerRevision, held: false, done: false,
       glyph: mode === typing.mode ? undefined : shown,
     };
-    if (suggest && letterKey(key.id) && typing.mode === 'letters' && contact.glyph === undefined)
+    if (suggest && letterKey(key.id) && typing.mode === 'letters' && contact.glyph === undefined) {
       contact.points = [{ x: event.clientX, y: event.clientY, at: event.timeStamp }];
+      contact.grid = letterGrid();
+    }
     touches.set(contact.pointer, contact);
     buzz(false);
     landOn(key, contact);
@@ -944,6 +1074,7 @@ export async function mountPhoneKeyboard(host, {
     const { clientX: x, clientY: y } = event, { key } = contact;
     if (key.id === 'Space') slideCaret(contact, x, event.timeStamp);
     if (contact.caret || followSwipe(contact, event)) return;
+    if (keys.get(key.id) !== key) return; // Its page has closed, so there is nothing to slide to.
     if (distanceTo(key.button.getBoundingClientRect(), x, y) <= touchSlop) return;
     if (contact.held) return endTouch(contact, true);
     if (contact.done || event.timeStamp - contact.at < settleDelay) return;
@@ -969,7 +1100,7 @@ export async function mountPhoneKeyboard(host, {
 
   const listeners = new AbortController();
   reducedMotion.addEventListener('change', event => {
-    if (event.matches) for (const key of keys.values()) key.stopMotion();
+    if (event.matches) for (const key of everyKey()) key.stopMotion();
   }, { signal: listeners.signal });
   launcher.addEventListener('click', () => setOpen(!open), { signal: listeners.signal });
   close.addEventListener('click', () => setOpen(false), { signal: listeners.signal });
@@ -1015,7 +1146,7 @@ export async function mountPhoneKeyboard(host, {
     destroy() {
       listeners.abort();
       observer.disconnect();
-      for (const key of keys.values()) key.clearPress();
+      for (const key of everyKey()) key.clearPress();
       hidePreview();
       if (open) onReserve(null);
       launcherArt.remove();

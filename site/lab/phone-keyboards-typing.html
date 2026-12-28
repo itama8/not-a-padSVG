@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Type on phone keyboards · not-a-padSVG</title>
+  <link rel="stylesheet" href="./lab.css">
+  <style>
+    :root[data-scheme="light"] { color-scheme: light; }
+    :root[data-scheme="dark"] { color-scheme: dark; }
+    .kb-wrap { position: relative; height: 580px; max-width: 432px; margin: 0 auto; padding: 0; }
+    #launcher {
+      position: absolute; z-index: 1; inset-block-start: 0; inset-inline-end: 0;
+      display: grid; place-items: center; width: 44px; height: 44px; padding: 6px;
+      color: inherit; background: transparent; border: 1px solid GrayText; border-radius: 8px; cursor: pointer;
+    }
+    #launcher svg { width: 100%; }
+    #phone-keyboard { position: absolute; inset: 0; --keyboard-accent: light-dark(#136e65, #8dd8d0); }
+  </style>
+</head>
+<body class="lab" style="max-width:560px">
+  <p class="lab-crumbs"><a href="./index.html">Labs</a> / <span aria-current="page">Type on phone keyboards</span></p>
+  <div class="lab-head">
+    <h1>Type on phone keyboards</h1>
+    <nav aria-label="Labs"><a href="phone-keyboards.html">All the artwork</a> · <a href="keyboard-motion.html">Direct keyboard</a></nav>
+  </div>
+  <div class="lab-controls">
+    <div class="field">
+      <span><label for="keyboard">Keyboard</label></span>
+      <select id="keyboard"></select>
+    </div>
+    <div class="field">
+      <span><label for="suggest">Swipe and suggestions</label></span>
+      <select id="suggest"><option value="1">On</option><option value="0">Off</option></select>
+    </div>
+    <div class="field">
+      <span id="scheme-label">Color scheme</span>
+      <button id="scheme" type="button" aria-describedby="scheme-label"></button>
+    </div>
+  </div>
+  <p id="status" class="lab-status" role="status">Loading keyboard…</p>
+  <div class="lab-stage kb-wrap">
+    <button id="launcher" type="button" aria-label="Phone keyboard" disabled></button>
+    <div id="phone-keyboard"></div>
+  </div>
+  <p class="lab-lede">
+    <strong>Tests:</strong> the typing component on each phone’s own layout.
+    <strong>Try:</strong> type fast with two thumbs, swipe a word, hold a letter for its corner mark, double-tap Shift, slide along Space, hold Backspace, and open the symbol and emoji pages.
+    <strong>Good:</strong> it feels the same on every keyboard, and no tap is lost.
+  </p>
+  <p class="lab-hint">Suggestions use an English word list from the Android Open Source Project (Apache License 2.0) and run in this page. What you type is not saved. Faded keys lead to pages that are not drawn. Source: <code>mountPhoneKeyboard(host, { layout })</code> with <code>site/ui/phone-keyboard/layout.js</code>.</p>
+  <script type="module">
+    import { mountPhoneKeyboard } from '../ui/phone-keyboard/index.js?v=1.8.1';
+    import { loadPhoneLayout, phoneLayouts } from '../ui/phone-keyboard/layout.js';
+    import { createSuggestions } from '../ui/phone-keyboard/suggest.js';
+    import { createLearner } from '../ui/phone-keyboard/learn.js';
+    import { announce, bindSchemeToggle } from './lab.js';
+
+    const [host, launcher, status, choice, suggest] = ['phone-keyboard', 'launcher', 'status', 'keyboard', 'suggest'].map(id => document.getElementById(id));
+    bindSchemeToggle(document.querySelector('#scheme'));
+    const query = new URLSearchParams(location.search);
+    let words, current, turn = 0;
+    const loadWords = () => words ??= fetch('../ui/phone-keyboard/english.txt').then(response => {
+      if (!response.ok) throw new Error(`english.txt: ${response.status}`);
+      return response.text();
+    });
+
+    async function show() {
+      const mine = ++turn;
+      launcher.disabled = true;
+      try {
+        const layout = await loadPhoneLayout(choice.value);
+        if (mine !== turn) return;
+        const draft = host.shadowRoot?.querySelector('textarea')?.value ?? '';
+        current?.close();
+        current?.destroy();
+        current = null;
+        const mounted = await mountPhoneKeyboard(host, { launcher, layout,
+          suggest: suggest.value === '1' ? createSuggestions(loadWords(), [], createLearner()) : undefined });
+        if (mine !== turn) return mounted.destroy();
+        current = mounted;
+        host.shadowRoot.querySelector('textarea').value = draft;
+        launcher.disabled = false;
+        launcher.click();
+        announce(status, layout.missing ? `${layout.name}. Not drawn: ${layout.missing}` : `${layout.name}. Every page is drawn.`);
+      } catch (error) {
+        announce(status, `Couldn’t load the keyboard (${error.message}). Serve the site over HTTP.`);
+      }
+    }
+    choice.append(...(await phoneLayouts()).map(({ id, name }) => new Option(name, id)));
+    for (const [select, name] of [[choice, 'keyboard'], [suggest, 'suggest']]) {
+      if ([...select.options].some(option => option.value === query.get(name))) select.value = query.get(name);
+      select.addEventListener('change', show);
+    }
+    show();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1108 @@
+{
+  "note": "Geometry stays in each reference's own units (points, dp, or screenshot pixels); scripts/build-phone-keyboards.py scales `width` to 400. A keyboard's own fields are its letters page. Each entry in `pages` overrides them for one more file, and `missing` names pages no reference was found for. Strip words and emoji choices are placeholders.",
+  "keyboards": [
+    {
+      "id": "ios",
+      "name": "iPhone keyboard",
+      "version": "iOS 27, English (US) + Emoji",
+      "summary": "Four rows and no comma or period on the letters page. The emoji key and dictation sit below the rows.",
+      "basis": "Points on a 402 pt iPhone 17 Pro, as measured beside Apple's keyboard by the Hex project. Key order, case and the band below the rows from Apple's iOS 27 user guide.",
+      "sources": [
+        [
+          "Apple iPhone User Guide, iOS 27",
+          "https://support.apple.com/guide/iphone/type-with-the-onscreen-keyboard-iph3c50f96e/ios"
+        ],
+        [
+          "Hex KeyboardLayout.swift, iOS 27.2 measurements",
+          "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/ios/HEXShared/FullKeyboard/KeyboardLayout.swift"
+        ]
+      ],
+      "unsure": "The band below the rows is read off Apple's guide image, so its icon positions are within about 6 pt. That image's rows sit 2.6% further apart than Hex measured.",
+      "width": 402,
+      "height": 338,
+      "corner": 7.9,
+      "hints": "none",
+      "strip": {"y": 26, "words": [[67, "I"], [201, "the"], [335, "I’m"]], "dividers": [134, 268]},
+      "rows": [
+        {
+          "label": "Top letter row",
+          "y": 52,
+          "h": 43,
+          "keys": [{"letters": "qwertyuiop", "x": 6.5, "w": 33.5, "pitch": 39.5}]
+        },
+        {
+          "label": "Middle letter row",
+          "y": 106,
+          "h": 43,
+          "keys": [{"letters": "asdfghjkl", "x": 26.25, "w": 33.5, "pitch": 39.5}]
+        },
+        {
+          "label": "Bottom letter row",
+          "y": 160,
+          "h": 43,
+          "keys": [
+            {"key": "Shift", "x": 6.5, "w": 45.5, "icon": "shift"},
+            {"letters": "zxcvbnm", "x": 65.75, "w": 33.5, "pitch": 39.5},
+            {"key": "Backspace", "x": 350, "w": 45.5, "icon": "backspace"}
+          ]
+        },
+        {
+          "label": "Controls",
+          "y": 214,
+          "h": 43,
+          "keys": [
+            {"key": "Symbols", "x": 6.5, "w": 92.75, "text": "123"},
+            {"key": "Space", "x": 105.25, "w": 191.5},
+            {"key": "Enter", "x": 302.75, "w": 92.75, "icon": "return"}
+          ]
+        },
+        {
+          "label": "Below the keys",
+          "y": 279,
+          "h": 44,
+          "keys": [
+            {"key": "Emoji", "x": 23, "w": 44, "icon": "smile", "size": 27, "flat": true},
+            {"key": "Dictation", "x": 335, "w": 44, "icon": "mic", "size": 27, "flat": true}
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "page": "symbols",
+          "title": "123",
+          "summary": "Ten keys, ten keys, then five wider punctuation marks between #+= and delete.",
+          "basis": "The same points and source as the letters page: the keys Hex drew to match iOS 27.2, with the middle five of row three 49.3 pt wide.",
+          "sources": [
+            [
+              "Hex KeyboardLayout.swift, iOS 27.2 measurements",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/ios/HEXShared/FullKeyboard/KeyboardLayout.swift"
+            ],
+            [
+              "Apple iPhone User Guide, iOS 27: the Numbers and Symbols keys",
+              "https://support.apple.com/guide/iphone/type-with-the-onscreen-keyboard-iph3c50f96e/ios"
+            ]
+          ],
+          "unsure": "The order comes from Hex's code, not from an Apple screenshot. The dollar key follows the region.",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 52,
+              "h": 43,
+              "keys": [{"marks": "1234567890", "x": 6.5, "w": 33.5, "pitch": 39.5}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 106,
+              "h": 43,
+              "keys": [{"marks": "-/:;()$&@\"", "x": 6.5, "w": 33.5, "pitch": 39.5}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 160,
+              "h": 43,
+              "keys": [
+                {"key": "MoreSymbols", "x": 6.5, "w": 45.5, "text": "#+="},
+                {"marks": ".,?!'", "x": 65.75, "w": 49.3, "pitch": 55.3},
+                {"key": "Backspace", "x": 350, "w": 45.5, "icon": "backspace"}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 214,
+              "h": 43,
+              "keys": [
+                {"key": "Letters", "x": 6.5, "w": 92.75, "text": "ABC"},
+                {"key": "Space", "x": 105.25, "w": 191.5},
+                {"key": "Enter", "x": 302.75, "w": 92.75, "icon": "return"}
+              ]
+            },
+            {
+              "label": "Below the keys",
+              "y": 279,
+              "h": 44,
+              "keys": [
+                {"key": "Emoji", "x": 23, "w": 44, "icon": "smile", "size": 27, "flat": true},
+                {"key": "Dictation", "x": 335, "w": 44, "icon": "mic", "size": 27, "flat": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "symbols-2",
+          "title": "#+=",
+          "summary": "Ten keys, ten keys, then five wider punctuation marks between 123 and delete.",
+          "basis": "The same points and source as the letters page: the keys Hex drew to match iOS 27.2, with the middle five of row three 49.3 pt wide.",
+          "sources": [
+            [
+              "Hex KeyboardLayout.swift, iOS 27.2 measurements",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/ios/HEXShared/FullKeyboard/KeyboardLayout.swift"
+            ],
+            [
+              "Apple iPhone User Guide, iOS 27: the Numbers and Symbols keys",
+              "https://support.apple.com/guide/iphone/type-with-the-onscreen-keyboard-iph3c50f96e/ios"
+            ]
+          ],
+          "unsure": "The order comes from Hex's code, not from an Apple screenshot. The dollar key follows the region.",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 52,
+              "h": 43,
+              "keys": [{"marks": "[]{}#%^*+=", "x": 6.5, "w": 33.5, "pitch": 39.5}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 106,
+              "h": 43,
+              "keys": [{"marks": "_\\|~<>€£¥•", "x": 6.5, "w": 33.5, "pitch": 39.5}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 160,
+              "h": 43,
+              "keys": [
+                {"key": "Symbols", "x": 6.5, "w": 45.5, "text": "123"},
+                {"marks": ".,?!'", "x": 65.75, "w": 49.3, "pitch": 55.3},
+                {"key": "Backspace", "x": 350, "w": 45.5, "icon": "backspace"}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 214,
+              "h": 43,
+              "keys": [
+                {"key": "Letters", "x": 6.5, "w": 92.75, "text": "ABC"},
+                {"key": "Space", "x": 105.25, "w": 191.5},
+                {"key": "Enter", "x": 302.75, "w": 92.75, "icon": "return"}
+              ]
+            },
+            {
+              "label": "Below the keys",
+              "y": 279,
+              "h": 44,
+              "keys": [
+                {"key": "Emoji", "x": 23, "w": 44, "icon": "smile", "size": 27, "flat": true},
+                {"key": "Dictation", "x": 335, "w": 44, "icon": "mic", "size": 27, "flat": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "emoji",
+          "title": "Emoji",
+          "version": "iOS 26.4 beta 3, 393 pt wide",
+          "width": 393,
+          "height": 388,
+          "strip": null,
+          "summary": "Four rows that scroll sideways. Search sits on top; the category bar ends in delete.",
+          "basis": "Points (a third of a pixel) in Emojipedia's 1179 px screenshot.",
+          "sources": [
+            [
+              "Emojipedia screenshot, March 2026",
+              "https://storage.ghost.io/c/9d/22/9d22b4fe-6e44-4d73-b6cb-2cd996b7af7b/content/images/2026/03/Apple-26_4-Beta-3-Emoji-Keyboard.jpg"
+            ]
+          ],
+          "unsure": "A beta one major version older than the other iPhone pages; no iOS 27 screenshot of this panel was found. Hex measured columns 46 pt apart, this image shows 53. The column cut off at the right edge is left out, and two very new faces are swapped for older ones that more phones can draw. Apple's Genmoji button is a plain labelled key.",
+          "rows": [
+            {
+              "label": "Search",
+              "y": 10,
+              "h": 40,
+              "keys": [
+                {"key": "Search", "x": 9, "w": 259, "icon": "search", "text": "Describe an Emoji", "round": true},
+                {"key": "CreateEmoji", "x": 277, "w": 107, "icon": "smile", "text": "Genmoji", "round": true}
+              ]
+            },
+            {
+              "label": "Emoji row 1",
+              "y": 63.5,
+              "h": 51,
+              "keys": [{"emoji": "🥱 🤤 😵‍💫 🤮 🤕 👿 💩", "x": 7, "w": 50.5, "pitch": 53.2, "size": 34}]
+            },
+            {
+              "label": "Emoji row 2",
+              "y": 116.5,
+              "h": 51,
+              "keys": [{"emoji": "😩 😪 🤐 🤧 🤑 👹 👻", "x": 7, "w": 50.5, "pitch": 53.2, "size": 34}]
+            },
+            {
+              "label": "Emoji row 3",
+              "y": 169.5,
+              "h": 51,
+              "keys": [{"emoji": "🤯 😮‍💨 🥴 😷 🤠 👺 💀", "x": 7, "w": 50.5, "pitch": 53.2, "size": 34}]
+            },
+            {
+              "label": "Emoji row 4",
+              "y": 222.5,
+              "h": 51,
+              "keys": [{"emoji": "😴 😵 🤢 🤒 😈 🤡 ☠️", "x": 7, "w": 50.5, "pitch": 53.2, "size": 34}]
+            },
+            {
+              "label": "Categories",
+              "y": 277.5,
+              "h": 30,
+              "keys": [
+                {"key": "StickersPerson", "x": 13.4, "w": 29, "icon": "person", "flat": true, "round": true},
+                {"key": "Stickers", "x": 43.02, "w": 29, "icon": "sticker", "flat": true, "round": true},
+                {"key": "Recent", "x": 72.64, "w": 29, "icon": "clock", "flat": true, "round": true},
+                {
+                  "key": "Smileys",
+                  "x": 102.26,
+                  "w": 29,
+                  "icon": "smile",
+                  "flat": true,
+                  "round": true,
+                  "selected": true
+                },
+                {"key": "Animals", "x": 131.88, "w": 29, "icon": "animal", "flat": true, "round": true},
+                {"key": "Food", "x": 161.5, "w": 29, "icon": "food", "flat": true, "round": true},
+                {"key": "Activity", "x": 191.12, "w": 29, "icon": "ball", "flat": true, "round": true},
+                {"key": "Travel", "x": 220.74, "w": 29, "icon": "travel", "flat": true, "round": true},
+                {"key": "Objects", "x": 250.36, "w": 29, "icon": "object", "flat": true, "round": true},
+                {"key": "EmojiSymbols", "x": 279.98, "w": 29, "icon": "heart", "flat": true, "round": true},
+                {"key": "Flags", "x": 309.6, "w": 29, "icon": "flag", "flat": true, "round": true},
+                {"key": "Backspace", "x": 347, "w": 42, "icon": "backspace", "flat": true}
+              ]
+            },
+            {
+              "label": "Back to letters",
+              "y": 331.5,
+              "h": 44,
+              "keys": [{"key": "Letters", "x": 14, "w": 58, "text": "ABC", "flat": true}]
+            },
+            {
+              "label": "Below the keys",
+              "y": 325,
+              "h": 44,
+              "keys": [{"key": "Dictation", "x": 328, "w": 44, "icon": "mic", "size": 27, "flat": true}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gboard",
+      "name": "Gboard",
+      "version": "Android, default height, emoji key on",
+      "summary": "Round ?123 and Enter keys, digits held on the top row, and separate comma, emoji and period keys.",
+      "basis": "dp on a 411 dp Pixel 8 emulator (API 36), as measured by the Hex project. Row-to-key pitch checked against Google Play's listing image; the strip and shapes from 9to5Google's Gboard 16 screenshots.",
+      "sources": [
+        [
+          "Hex KeyboardLayout.kt, Pixel 8 measurements",
+          "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLayout.kt"
+        ],
+        ["9to5Google, October 2025 (Gboard 16)", "https://9to5google.com/2025/10/21/gboard-period-comma-keys/"],
+        ["Google Play listing", "https://play.google.com/store/apps/details?id=com.google.android.inputmethod.latin"]
+      ],
+      "unsure": "Published screenshots differ on whether the emoji key is on. With it off, space is one key wider and the comma carries the emoji hint. Pill-shaped letter keys were still in testing in July 2026.",
+      "width": 411,
+      "height": 288,
+      "corner": 7,
+      "hints": "corner",
+      "strip": {
+        "y": 23,
+        "icons": [[24, "grid"], [97, "gear"], [170, "smile"], [243, "undo"], [316, "clipboard"], [388, "mic"]]
+      },
+      "rows": [
+        {
+          "label": "Top letter row",
+          "y": 52.2,
+          "h": 47,
+          "keys": [{"letters": "qwertyuiop", "x": 4.57, "w": 35.39, "pitch": 40.72, "hints": "1234567890"}]
+        },
+        {
+          "label": "Middle letter row",
+          "y": 111.1,
+          "h": 47,
+          "keys": [{"letters": "asdfghjkl", "x": 24.93, "w": 35.39, "pitch": 40.72}]
+        },
+        {
+          "label": "Bottom letter row",
+          "y": 170,
+          "h": 47,
+          "keys": [
+            {"key": "Shift", "x": 4.57, "w": 55.75, "icon": "shift"},
+            {"letters": "zxcvbnm", "x": 65.65, "w": 35.39, "pitch": 40.72},
+            {"key": "Backspace", "x": 350.69, "w": 55.75, "icon": "backspace"}
+          ]
+        },
+        {
+          "label": "Controls",
+          "y": 228.9,
+          "h": 47,
+          "keys": [
+            {"key": "Symbols", "x": 4.57, "w": 55.75, "text": "?123", "round": true},
+            {"key": "Comma", "x": 65.65, "w": 35.39, "text": ","},
+            {"key": "Emoji", "x": 106.37, "w": 35.39, "icon": "smile"},
+            {"key": "Space", "x": 147.09, "w": 157.55},
+            {"key": "Period", "x": 309.97, "w": 35.39, "text": "."},
+            {"key": "Enter", "x": 350.69, "w": 55.75, "icon": "return", "round": true}
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "page": "symbols",
+          "title": "?123",
+          "summary": "A 1234 key for the number pad takes the emoji key's place.",
+          "basis": "Order read from screenshots and a screen recording; key sizes carried over from the letters page, which shares the grid.",
+          "sources": [
+            ["Screen recording, November 2025", "https://www.youtube.com/watch?v=sjp2HkTtXXc"],
+            [
+              "Screenshots in Samsung Community, October 2022",
+              "https://eu.community.samsung.com/t5/galaxy-a-series/writing-the-symbol-using-samsung-email-keyboard/td-p/6297635/page/2"
+            ],
+            [
+              "Hex KeyboardLetters.kt, matched to Gboard on a Pixel 8 emulator",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLetters.kt"
+            ]
+          ],
+          "unsure": "Seen in English setups. Other regions swap the currency keys.",
+          "hints": "none",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 52.2,
+              "h": 47,
+              "keys": [{"marks": "1234567890", "x": 4.57, "w": 35.39, "pitch": 40.72}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 111.1,
+              "h": 47,
+              "keys": [{"marks": "@#$_&-+()/", "x": 4.57, "w": 35.39, "pitch": 40.72}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 170,
+              "h": 47,
+              "keys": [
+                {"key": "MoreSymbols", "x": 4.57, "w": 55.75, "text": "=\\<"},
+                {"marks": "*\"':;!?", "x": 65.65, "w": 35.39, "pitch": 40.72},
+                {"key": "Backspace", "x": 350.69, "w": 55.75, "icon": "backspace"}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 228.9,
+              "h": 47,
+              "keys": [
+                {"key": "Letters", "x": 4.57, "w": 55.75, "text": "ABC", "round": true},
+                {"key": "Comma", "x": 65.65, "w": 35.39, "text": ","},
+                {"key": "NumberPad", "x": 106.37, "w": 35.39, "text": "1 2\n3 4"},
+                {"key": "Space", "x": 147.09, "w": 157.55},
+                {"key": "Period", "x": 309.97, "w": 35.39, "text": "."},
+                {"key": "Enter", "x": 350.69, "w": 55.75, "icon": "return", "round": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "symbols-2",
+          "title": "=\\<",
+          "summary": "A 1234 key for the number pad takes the emoji key's place. Angle brackets replace comma and period.",
+          "basis": "Order read from screenshots and a screen recording; key sizes carried over from the letters page, which shares the grid.",
+          "sources": [
+            ["Screen recording of the second page", "https://www.youtube.com/watch?v=OA0JiNPmiM4"],
+            [
+              "Screenshots in Samsung Community, October 2022",
+              "https://eu.community.samsung.com/t5/galaxy-a-series/writing-the-symbol-using-samsung-email-keyboard/td-p/6297635/page/2"
+            ],
+            [
+              "Hex KeyboardLetters.kt, matched to Gboard on a Pixel 8 emulator",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLetters.kt"
+            ]
+          ],
+          "unsure": "Seen in English setups. Other regions swap the currency keys and show ¶ where this has §.",
+          "hints": "none",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 52.2,
+              "h": 47,
+              "keys": [{"marks": "~`|•√π÷×§Δ", "x": 4.57, "w": 35.39, "pitch": 40.72}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 111.1,
+              "h": 47,
+              "keys": [{"marks": "£¢€¥^°={}\\", "x": 4.57, "w": 35.39, "pitch": 40.72}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 170,
+              "h": 47,
+              "keys": [
+                {"key": "Symbols", "x": 4.57, "w": 55.75, "text": "?123"},
+                {"marks": "%©®™✓[]", "x": 65.65, "w": 35.39, "pitch": 40.72},
+                {"key": "Backspace", "x": 350.69, "w": 55.75, "icon": "backspace"}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 228.9,
+              "h": 47,
+              "keys": [
+                {"key": "Letters", "x": 4.57, "w": 55.75, "text": "ABC", "round": true},
+                {"key": "LessThanSign", "x": 65.65, "w": 35.39, "text": "<"},
+                {"key": "NumberPad", "x": 106.37, "w": 35.39, "text": "1 2\n3 4"},
+                {"key": "Space", "x": 147.09, "w": 157.55},
+                {"key": "GreaterThanSign", "x": 309.97, "w": 35.39, "text": ">"},
+                {"key": "Enter", "x": 350.69, "w": 55.75, "icon": "return", "round": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "emoji",
+          "title": "Emoji",
+          "version": "Android, compact picker restored July 2025",
+          "height": 466,
+          "strip": null,
+          "summary": "Nine columns that scroll down. Search and categories on top; ABC, media tabs and delete at the bottom.",
+          "basis": "dp in Android Authority's 1080 px screenshot, as republished by Android Police, taken as 411 dp wide.",
+          "sources": [
+            [
+              "Android Police, July 2025",
+              "https://www.androidpolice.com/gboard-emoji-picker-redesign-scrapped-old-ui-returns/"
+            ]
+          ],
+          "unsure": "No later confirmation of this picker was found, and Google changes it from its servers. The four large faces stand in for Google's Emoji Kitchen mash-ups, which are not copied. The fourth emoji row, half hidden in the screenshot, and the trophy tab's cut-off neighbours are left out. One nodding face is swapped for an older one.",
+          "headings": [[15.5, 166, "Recents"], [15.5, 236, "Smileys & Emotions"]],
+          "rows": [
+            {
+              "label": "Search and categories",
+              "y": 7,
+              "h": 34,
+              "keys": [
+                {"key": "Back", "x": 9.4, "w": 34, "icon": "back", "round": true},
+                {"key": "Search", "x": 54, "w": 110, "icon": "search", "text": "Search", "round": true},
+                {"key": "Recent", "x": 173.5, "w": 33, "icon": "clock", "flat": true, "round": true, "selected": true},
+                {"key": "Smileys", "x": 208.5, "w": 33, "icon": "smile", "flat": true, "round": true},
+                {"key": "People", "x": 243.0, "w": 33, "icon": "person", "flat": true, "round": true},
+                {"key": "Animals", "x": 277.5, "w": 33, "icon": "animal", "flat": true, "round": true},
+                {"key": "Food", "x": 312.5, "w": 33, "icon": "food", "flat": true, "round": true},
+                {"key": "Travel", "x": 347.0, "w": 33, "icon": "travel", "flat": true, "round": true},
+                {"key": "Activity", "x": 381, "w": 28, "icon": "trophy", "flat": true}
+              ]
+            },
+            {
+              "label": "Suggested stickers",
+              "y": 62,
+              "h": 72,
+              "keys": [{"emoji": "🥳 💖 🤣 😎", "x": 12, "w": 72, "pitch": 78.7, "size": 58}]
+            },
+            {
+              "label": "More stickers",
+              "y": 81,
+              "h": 34,
+              "keys": [{"key": "MoreStickers", "x": 346, "w": 34, "icon": "forward", "round": true}]
+            },
+            {
+              "label": "Recents",
+              "y": 174.5,
+              "h": 43,
+              "keys": [{"emoji": "♊ 😀 😉", "x": 5.5, "w": 43, "pitch": 44.6, "size": 31}]
+            },
+            {
+              "label": "Emoji row 1",
+              "y": 244.5,
+              "h": 43,
+              "keys": [{"emoji": "😀 😃 😄 😁 😆 😅 😂 🤣 😭", "x": 5.5, "w": 43, "pitch": 44.6, "size": 31}]
+            },
+            {
+              "label": "Emoji row 2",
+              "y": 289.5,
+              "h": 43,
+              "keys": [{"emoji": "😉 😗 😙 😚 😘 🥰 😍 🤩 🥳", "x": 5.5, "w": 43, "pitch": 44.6, "size": 31}]
+            },
+            {
+              "label": "Emoji row 3",
+              "y": 334.5,
+              "h": 43,
+              "keys": [{"emoji": "🫠 🙃 🙂 🥲 🥹 😊 ☺️ 😌 😔", "x": 5.5, "w": 43, "pitch": 44.6, "size": 31}]
+            },
+            {
+              "label": "Media tabs",
+              "y": 420,
+              "h": 38,
+              "keys": [
+                {"key": "Letters", "x": 6, "w": 50, "text": "ABC", "flat": true},
+                {"key": "EmojiTab", "x": 68, "w": 47, "icon": "smile", "selected": true},
+                {"key": "StickerMaker", "x": 122, "w": 47, "icon": "sparkle"},
+                {"key": "Gif", "x": 175, "w": 47, "text": "GIF"},
+                {"key": "Stickers", "x": 228, "w": 47, "icon": "sticker"},
+                {"key": "Emoticons", "x": 281, "w": 47, "text": ":-)"},
+                {"key": "Backspace", "x": 352, "w": 48, "icon": "backspace", "flat": true}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "samsung",
+      "name": "Samsung Keyboard",
+      "version": "One UI 8.5, English (US)",
+      "summary": "A shorter number row makes five rows. No emoji key: emoji is in the toolbar. The space bar names the language.",
+      "basis": "Pixels in SamMobile's 1255 px screenshot of the resize screen.",
+      "sources": [
+        [
+          "SamMobile, May 2026",
+          "https://www.sammobile.com/news/you-can-still-resize-samsung-keyboard-one-ui-8-5-just-not-as-quickly/"
+        ],
+        [
+          "Samsung Community: Alternative characters is off by default",
+          "https://us.community.samsung.com/t5/Galaxy-S24/Samsung-keyboard-took-away-a-massively-productive-option/td-p/2801002"
+        ]
+      ],
+      "unsure": "The screenshot shows corner symbols and language arrows. They are left out: users report Alternative characters is off by default, and the arrows appear to need a second language. No official page confirms either, or that the number row is on by default.",
+      "width": 1255,
+      "height": 993,
+      "corner": 19,
+      "hints": "none",
+      "strip": {
+        "y": 72,
+        "ring": 52,
+        "icons": [[110, "sparkle"], [552, "clipboard"], [773, "translate"], [994, "gear"], [1179, "more"]]
+      },
+      "rows": [
+        {
+          "label": "Toolbar",
+          "y": 20,
+          "h": 104,
+          "strip": true,
+          "keys": [{"key": "Emoji", "x": 279, "w": 104, "icon": "smile", "round": true, "size": 56}]
+        },
+        {
+          "label": "Number row",
+          "y": 167,
+          "h": 111,
+          "keys": [{"digits": "1234567890", "x": 27, "w": 101, "pitch": 122.2}]
+        },
+        {
+          "label": "Top letter row",
+          "y": 320,
+          "h": 134,
+          "keys": [{"letters": "qwertyuiop", "x": 27, "w": 101, "pitch": 122.2}]
+        },
+        {
+          "label": "Middle letter row",
+          "y": 494,
+          "h": 134,
+          "keys": [{"letters": "asdfghjkl", "x": 88, "w": 101, "pitch": 122.2}]
+        },
+        {
+          "label": "Bottom letter row",
+          "y": 668,
+          "h": 134,
+          "keys": [
+            {"key": "Shift", "x": 27, "w": 146, "icon": "shift"},
+            {"letters": "zxcvbnm", "x": 210, "w": 101, "pitch": 122.2},
+            {"key": "Backspace", "x": 1083, "w": 146, "icon": "backspace"}
+          ]
+        },
+        {
+          "label": "Controls",
+          "y": 843,
+          "h": 134,
+          "keys": [
+            {"key": "Symbols", "x": 27, "w": 164, "text": "!#1"},
+            {"key": "Comma", "x": 210, "w": 101, "text": ","},
+            {"key": "Space", "x": 332, "w": 589, "text": "English (US)"},
+            {"key": "Period", "x": 943, "w": 102, "text": "."},
+            {"key": "Enter", "x": 1065, "w": 164, "icon": "return"}
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "page": "symbols",
+          "title": "!#1 (1/2)",
+          "version": "English (US), number row on, seen 2023 to 2026",
+          "summary": "Three full rows of ten: digits, maths marks, then the marks above a desktop number row.",
+          "basis": "Order and key widths from a 1080 px screenshot of the page; row heights from the letters page. The order matches Samsung's own support images.",
+          "sources": [
+            [
+              "Screenshot in Samsung Community, April 2023",
+              "https://r1.community.samsung.com/t5/galaxy-s/cents-symbol-on-galaxy-s8/td-p/10168887"
+            ],
+            [
+              "Samsung Support: custom symbols",
+              "https://www.samsung.com/co/support/mobile-devices/galaxy-s21-how-to-use-custom-symbols-on-samsung-keyboard/"
+            ],
+            ["Galaxy S26 recording, April 2026", "https://www.youtube.com/watch?v=wKGGUSrOUc0"]
+          ],
+          "unsure": "Rows in that screenshot are about 10% taller than on the letters page; Samsung's keyboard height is adjustable. With the number row off, the maths row goes: the S26 recording shows digits, then ! to ), then this last row.",
+          "rows": [
+            {
+              "label": "Toolbar",
+              "y": 20,
+              "h": 104,
+              "strip": true,
+              "keys": [{"key": "Emoji", "x": 279, "w": 104, "icon": "smile", "round": true, "size": 56}]
+            },
+            {
+              "label": "Number row",
+              "y": 167,
+              "h": 111,
+              "keys": [{"digits": "1234567890", "x": 27, "w": 101, "pitch": 122.2}]
+            },
+            {
+              "label": "Top symbol row",
+              "y": 320,
+              "h": 134,
+              "keys": [{"marks": "+×÷=/_<>[]", "x": 27, "w": 101, "pitch": 122.2}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 494,
+              "h": 134,
+              "keys": [{"marks": "!@#$%^&*()", "x": 27, "w": 101, "pitch": 122.2}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 668,
+              "h": 134,
+              "keys": [
+                {"key": "MoreSymbols", "x": 27, "w": 146, "text": "1/2"},
+                {"marks": "-'\":;,?", "x": 210, "w": 101, "pitch": 122.2},
+                {"key": "Backspace", "x": 1083, "w": 146, "icon": "backspace"}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 843,
+              "h": 134,
+              "keys": [
+                {"key": "Letters", "x": 27, "w": 164, "text": "ABC"},
+                {"key": "Comma", "x": 210, "w": 101, "text": ","},
+                {"key": "Space", "x": 332, "w": 589, "text": "English (US)"},
+                {"key": "Period", "x": 943, "w": 102, "text": "."},
+                {"key": "Enter", "x": 1065, "w": 164, "icon": "return"}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "emoji",
+          "title": "Emoji",
+          "version": "Samsung phone, published June 2026",
+          "height": 1050,
+          "strip": null,
+          "summary": "Eight columns that scroll down. A row of round media tabs sits above the category icons.",
+          "basis": "Scaled from Beebom's side-by-side screenshot, where each keyboard is only 300 px wide.",
+          "sources": [["Beebom, June 2026", "https://gadgets.beebom.com/guides/how-to-get-emojis-on-samsung-keyboard"]],
+          "unsure": "The small source makes positions good to about 8 units in 1255. It names no One UI version. No delete key is visible in it. The Flags tab, cut off in the image, is drawn whole. Samsung's coloured tab badges are replaced with plain line icons.",
+          "rows": [
+            {
+              "label": "Media tabs",
+              "y": 20,
+              "h": 104,
+              "keys": [
+                {"key": "Letters", "x": 40, "w": 104, "icon": "keyboard", "flat": true, "round": true},
+                {"key": "Create", "x": 178, "w": 104, "icon": "sparkle", "round": true},
+                {"key": "EmojiTab", "x": 343, "w": 104, "icon": "smile", "selected": true, "round": true},
+                {"key": "EmojiPairs", "x": 508, "w": 104, "icon": "heart", "round": true},
+                {"key": "Emoticons", "x": 673, "w": 104, "text": ":-)", "round": true},
+                {"key": "Gif", "x": 838, "w": 104, "text": "GIF", "round": true},
+                {"key": "Stickers", "x": 1001, "w": 104, "icon": "sticker", "round": true},
+                {"key": "AddTab", "x": 1128, "w": 104, "icon": "plus", "flat": true, "round": true}
+              ]
+            },
+            {
+              "label": "Categories",
+              "y": 166,
+              "h": 104,
+              "keys": [
+                {"key": "Search", "x": 46.0, "w": 104, "icon": "search", "flat": true, "round": true, "size": 60},
+                {"key": "Recent", "x": 207.0, "w": 104, "icon": "clock", "flat": true, "round": true, "size": 60},
+                {
+                  "key": "Smileys",
+                  "x": 328.0,
+                  "w": 104,
+                  "icon": "smile",
+                  "flat": true,
+                  "round": true,
+                  "selected": true,
+                  "size": 60
+                },
+                {"key": "Animals", "x": 450.0, "w": 104, "icon": "animal", "flat": true, "round": true, "size": 60},
+                {"key": "Food", "x": 571.0, "w": 104, "icon": "food", "flat": true, "round": true, "size": 60},
+                {"key": "Travel", "x": 690.0, "w": 104, "icon": "house", "flat": true, "round": true, "size": 60},
+                {"key": "Activity", "x": 811.0, "w": 104, "icon": "ball", "flat": true, "round": true, "size": 60},
+                {"key": "Objects", "x": 932.0, "w": 104, "icon": "object", "flat": true, "round": true, "size": 60},
+                {
+                  "key": "EmojiSymbols",
+                  "x": 1054.0,
+                  "w": 104,
+                  "icon": "marks",
+                  "flat": true,
+                  "round": true,
+                  "size": 60
+                },
+                {"key": "Flags", "x": 1160, "w": 90, "icon": "flag", "flat": true, "size": 60}
+              ]
+            },
+            {
+              "label": "Emoji row 1",
+              "y": 318,
+              "h": 118,
+              "keys": [{"emoji": "😀 😃 😄 😁 😆 😅 🤣 😂", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            },
+            {
+              "label": "Emoji row 2",
+              "y": 439,
+              "h": 118,
+              "keys": [{"emoji": "🙂 🙃 🫠 😉 😊 😇 🥰 😍", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            },
+            {
+              "label": "Emoji row 3",
+              "y": 560,
+              "h": 118,
+              "keys": [{"emoji": "🤩 😘 😗 ☺️ 😚 😙 🥲 😋", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            },
+            {
+              "label": "Emoji row 4",
+              "y": 681,
+              "h": 118,
+              "keys": [{"emoji": "😛 😜 🤪 😝 🤑 🤗 🤭 🫢", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            },
+            {
+              "label": "Emoji row 5",
+              "y": 802,
+              "h": 118,
+              "keys": [{"emoji": "🫣 🤫 🤔 🫡 🤐 🤨 😐 😑", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            },
+            {
+              "label": "Emoji row 6",
+              "y": 923,
+              "h": 118,
+              "keys": [{"emoji": "😶 🫥 😶‍🌫️ 😏 😒 🙄 😬 😮‍💨", "x": 27, "w": 146, "pitch": 150.3, "size": 88}]
+            }
+          ]
+        }
+      ],
+      "missing": "The second symbol page (2/2). Samsung users say it exists and holds the backslash, but no screenshot of it was found, so it is not drawn."
+    },
+    {
+      "id": "swiftkey",
+      "name": "Microsoft SwiftKey",
+      "version": "Android, Google Play listing",
+      "summary": "Tall, close-set letter keys with a symbol above every letter. Shift, delete and the bottom row have no key shape.",
+      "basis": "Pixels in Microsoft's own 1080 px Google Play image, where the keyboard is 441 px wide.",
+      "sources": [["Google Play listing", "https://play.google.com/store/apps/details?id=com.touchtype.swiftkey"]],
+      "unsure": "Marketing art with no app version, so the current default theme may differ. Touch widths of the keys without a shape are inferred from their icons. The product name on the space bar is left off.",
+      "width": 441,
+      "height": 332,
+      "corner": 4.4,
+      "hints": "center",
+      "strip": {"y": 27, "icons": [[17, "expand"]], "words": [[88, "in"], [228, "the"], [368, "to"]]},
+      "rows": [
+        {
+          "label": "Top letter row",
+          "y": 55,
+          "h": 62,
+          "keys": [{"letters": "qwertyuiop", "x": 2, "w": 38, "pitch": 44.4, "hints": "1234567890"}]
+        },
+        {
+          "label": "Middle letter row",
+          "y": 123,
+          "h": 62,
+          "keys": [{"letters": "asdfghjkl", "x": 24.2, "w": 38, "pitch": 44.4, "hints": "@#&*-+=()"}]
+        },
+        {
+          "label": "Bottom letter row",
+          "y": 191,
+          "h": 62,
+          "keys": [
+            {"key": "Shift", "x": 2, "w": 60, "icon": "shift", "flat": true},
+            {"letters": "zxcvbnm", "x": 68.6, "w": 38, "pitch": 44.4, "hints": "_$\"':;/"},
+            {"key": "Backspace", "x": 379.4, "w": 60, "icon": "backspace", "flat": true}
+          ]
+        },
+        {
+          "label": "Controls",
+          "y": 260,
+          "h": 62,
+          "keys": [
+            {"key": "Symbols", "x": 2, "w": 38, "text": "123", "flat": true},
+            {"key": "Emoji", "x": 46.4, "w": 38, "icon": "smile", "flat": true},
+            {"key": "Comma", "x": 90.8, "w": 38, "text": ",", "hintIcon": "mic", "flat": true},
+            {"key": "Space", "x": 135, "w": 193},
+            {"key": "Period", "x": 334.4, "w": 38, "text": ".", "hint": ",!?", "flat": true},
+            {"key": "Enter", "x": 378.8, "w": 60.6, "icon": "return", "flat": true}
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "page": "symbols",
+          "title": "123",
+          "version": "Android, English QWERTY",
+          "summary": "Eight marks in row three, one more than the letters page has.",
+          "hints": "none",
+          "basis": "Key order from the Hex project, which copies SwiftKey's pages for its own SwiftKey layout.",
+          "sources": [
+            [
+              "Hex KeyboardLetters.kt",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLetters.kt"
+            ],
+            [
+              "Hex SwiftKeyLayoutTest.kt",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/test/java/ly/anoma/hex/keyboard/SwiftKeyLayoutTest.kt"
+            ]
+          ],
+          "unsure": "Second-hand: the order is Hex's record of SwiftKey's page. No screenshot was found, so key widths are inferred from the letters page.",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 55,
+              "h": 62,
+              "keys": [{"marks": "1234567890", "x": 2, "w": 38, "pitch": 44.4}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 123,
+              "h": 62,
+              "keys": [{"marks": "@#$&_-()=%", "x": 2, "w": 38, "pitch": 44.4}]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 191,
+              "h": 62,
+              "keys": [
+                {"key": "MoreSymbols", "x": 2, "w": 38, "text": "{&=", "flat": true},
+                {"marks": "\"*':/!?+", "x": 46.4, "w": 38, "pitch": 44.4},
+                {"key": "Backspace", "x": 401.6, "w": 37.4, "icon": "backspace", "flat": true}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 260,
+              "h": 62,
+              "keys": [
+                {"key": "Letters", "x": 2, "w": 38, "text": "abc", "flat": true},
+                {"key": "Emoji", "x": 46.4, "w": 38, "icon": "smile", "flat": true},
+                {"key": "Comma", "x": 90.8, "w": 38, "text": ",", "hintIcon": "mic", "flat": true},
+                {"key": "Space", "x": 135, "w": 193},
+                {"key": "Period", "x": 334.4, "w": 38, "text": ".", "flat": true},
+                {"key": "Enter", "x": 378.8, "w": 60.6, "icon": "return", "flat": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "symbols-2",
+          "title": "{&=",
+          "version": "Android, English QWERTY",
+          "summary": "A Tab key on row two, and four marks in the bottom row where comma, emoji and period were.",
+          "hints": "none",
+          "basis": "Key order from the Hex project, which copies SwiftKey's pages for its own SwiftKey layout.",
+          "sources": [
+            [
+              "Hex KeyboardLetters.kt",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/main/java/ly/anoma/hex/keyboard/KeyboardLetters.kt"
+            ],
+            [
+              "Hex SwiftKeyLayoutTest.kt",
+              "https://github.com/anomalyco/hex/blob/dc6f7271e5d9f7fe3e46b6f9d69231f184788ee9/android/app/src/test/java/ly/anoma/hex/keyboard/SwiftKeyLayoutTest.kt"
+            ]
+          ],
+          "unsure": "Second-hand: the order is Hex's record of SwiftKey's page. No screenshot was found, so key widths are inferred from the letters page.",
+          "rows": [
+            {
+              "label": "Top symbol row",
+              "y": 55,
+              "h": 62,
+              "keys": [{"marks": "£€¥¢©®™~¿", "x": 2, "w": 42.87, "pitch": 49.27}]
+            },
+            {
+              "label": "Middle symbol row",
+              "y": 123,
+              "h": 62,
+              "keys": [
+                {"key": "Tab", "x": 2, "w": 42.87, "text": "Tab"},
+                {"marks": "[]{}<>^¡", "x": 51.27, "w": 42.87, "pitch": 49.27}
+              ]
+            },
+            {
+              "label": "Bottom symbol row",
+              "y": 191,
+              "h": 62,
+              "keys": [
+                {"key": "Symbols", "x": 2, "w": 60, "text": "123", "flat": true},
+                {"marks": "`;÷\\|¦¬", "x": 68.6, "w": 38, "pitch": 44.4},
+                {"key": "Backspace", "x": 379.4, "w": 60, "icon": "backspace", "flat": true}
+              ]
+            },
+            {
+              "label": "Controls",
+              "y": 260,
+              "h": 62,
+              "keys": [
+                {"key": "Letters", "x": 2, "w": 60, "text": "abc", "flat": true},
+                {"key": "Space", "x": 68.6, "w": 126.2},
+                {"marks": "×§¶°", "x": 201.2, "w": 38, "pitch": 44.4},
+                {"key": "Enter", "x": 378.8, "w": 60.6, "icon": "return", "flat": true}
+              ]
+            }
+          ]
+        },
+        {
+          "page": "emoji",
+          "title": "Emoji",
+          "version": "Android, Microsoft Support image",
+          "height": 400,
+          "strip": null,
+          "summary": "Seven columns that scroll down, with categories between abc and delete at the bottom.",
+          "basis": "Doubled from Microsoft's 220 px wide support image.",
+          "sources": [
+            [
+              "Microsoft Support: emoji in SwiftKey",
+              "https://support.microsoft.com/en-us/swiftkey-keyboard/how-to-use-emoji-with-microsoft-swiftkey-keyboard"
+            ]
+          ],
+          "unsure": "The image names no app version and is small, so positions are good to about 2 units in 441. The categories scroll; only the ones in the image are drawn.",
+          "rows": [
+            {
+              "label": "Search and media tabs",
+              "y": 9,
+              "h": 35,
+              "keys": [
+                {"key": "Back", "x": 12, "w": 35, "icon": "left", "flat": true},
+                {"key": "Search", "x": 68, "w": 179, "icon": "search", "text": "Search emojis"},
+                {"key": "EmojiTab", "x": 270, "w": 35, "icon": "smile", "round": true, "selected": true},
+                {"key": "Gif", "x": 328, "w": 42, "text": "GIF"},
+                {"key": "Stickers", "x": 393, "w": 35, "icon": "sticker", "flat": true}
+              ]
+            },
+            {
+              "label": "Emoji row 1",
+              "y": 55.5,
+              "h": 55,
+              "keys": [{"emoji": "😀 😃 😄 😁 😆 😅 🤣", "x": 2, "w": 56, "pitch": 62.9, "size": 33}]
+            },
+            {
+              "label": "Emoji row 2",
+              "y": 112.9,
+              "h": 55,
+              "keys": [{"emoji": "😂 🙂 🙃 😉 😊 😇 🥰", "x": 2, "w": 56, "pitch": 62.9, "size": 33}]
+            },
+            {
+              "label": "Emoji row 3",
+              "y": 170.3,
+              "h": 55,
+              "keys": [{"emoji": "😍 🤩 😘 😗 ☺️ 😚 😙", "x": 2, "w": 56, "pitch": 62.9, "size": 33}]
+            },
+            {
+              "label": "Emoji row 4",
+              "y": 227.7,
+              "h": 55,
+              "keys": [{"emoji": "🥲 😋 😛 😜 🤪 😝 🤑", "x": 2, "w": 56, "pitch": 62.9, "size": 33}]
+            },
+            {
+              "label": "Emoji row 5",
+              "y": 285.1,
+              "h": 55,
+              "keys": [{"emoji": "🤗 🤭 🤫 🤔 🤐 🤨 😐", "x": 2, "w": 56, "pitch": 62.9, "size": 33}]
+            },
+            {
+              "label": "Categories",
+              "y": 348,
+              "h": 40,
+              "keys": [
+                {"key": "Letters", "x": 12, "w": 46, "text": "abc", "flat": true},
+                {"key": "SearchTab", "x": 79.0, "w": 40, "icon": "search", "flat": true, "round": true},
+                {"key": "Recent", "x": 138.0, "w": 40, "icon": "clock", "flat": true, "round": true},
+                {
+                  "key": "Smileys",
+                  "x": 197.5,
+                  "w": 40,
+                  "icon": "smile",
+                  "flat": true,
+                  "round": true,
+                  "selected": true
+                },
+                {"key": "Animals", "x": 256.5, "w": 40, "icon": "animal", "flat": true, "round": true},
+                {"key": "Food", "x": 315.0, "w": 40, "icon": "food", "flat": true, "round": true},
+                {"key": "Backspace", "x": 389, "w": 46, "icon": "backspace", "flat": true}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sogou",
+      "name": "Sogou Input (搜狗输入法)",
+      "version": "iPhone, 26-key pinyin page, App Store listing December 2026",
+      "summary": "Capital legends, symbols above every letter, and a two-line candidate strip. 分词 (split pinyin) takes the Shift position.",
+      "basis": "Pixels in the 1206 px App Store screenshots, where the keyboard is 763 px wide.",
+      "sources": [
+        ["App Store listing (China)", "https://apps.apple.com/cn/app/id917670924"],
+        ["Analysys 2026 ranking, reported by Sohu", "https://www.sohu.com/a/1096022030_104421"]
+      ],
+      "unsure": "This is the Chinese pinyin page while composing, not an English (US) page: no English-page or Android screenshot was found. The globe and microphone below the keys belong to iOS. Many people use the 9-key page instead.",
+      "width": 763,
+      "height": 697,
+      "corner": 10,
+      "hints": "center",
+      "caps": true,
+      "strip": {
+        "y": 81,
+        "words": [[60, "你好"], [170, "您好"], [280, "拟好"]],
+        "small": [[62, "ni'hao"]],
+        "smallY": 25,
+        "icons": [[719, "chevron"]]
+      },
+      "rows": [
+        {
+          "label": "Top letter row",
+          "y": 129,
+          "h": 85,
+          "keys": [{"letters": "qwertyuiop", "x": 11, "w": 63, "pitch": 75.6, "hints": "1234567890"}]
+        },
+        {
+          "label": "Middle letter row",
+          "y": 239,
+          "h": 85,
+          "keys": [{"letters": "asdfghjkl", "x": 48.8, "w": 63, "pitch": 75.6, "hints": "~/:;()@“”"}]
+        },
+        {
+          "label": "Bottom letter row",
+          "y": 349,
+          "h": 85,
+          "keys": [
+            {"key": "Segment", "x": 9, "w": 89, "text": "分词"},
+            {"letters": "zxcvbnm", "x": 124, "w": 63, "pitch": 75.6, "hints": "-_#?!,."},
+            {"key": "Backspace", "x": 664, "w": 90, "icon": "backspace"}
+          ]
+        },
+        {
+          "label": "Controls",
+          "y": 459,
+          "h": 85,
+          "keys": [
+            {"key": "Symbols", "x": 9, "w": 89, "text": "符号"},
+            {"key": "Numbers", "x": 111, "w": 74, "text": "123"},
+            {"key": "Comma", "x": 198, "w": 63, "text": "，", "hint": "。"},
+            {"key": "Space", "x": 277, "w": 224, "icon": "mic"},
+            {"key": "Language", "x": 514, "w": 75, "text": "中/英"},
+            {"key": "Enter", "x": 602, "w": 152, "text": "发送"}
+          ]
+        },
+        {
+          "label": "Below the keys",
+          "y": 600,
+          "h": 78,
+          "keys": [
+            {"key": "Globe", "x": 35, "w": 78, "icon": "globe", "size": 50, "flat": true},
+            {"key": "Dictation", "x": 650, "w": 78, "icon": "mic", "size": 50, "flat": true}
+          ]
+        }
+      ],
+      "missing": "Both symbol pages (符号 and 123) and the emoji panel. Only screenshots from 2013 and 2018 were found, and the current keyboard looks different, so they are not drawn."
+    }
+  ]
+}

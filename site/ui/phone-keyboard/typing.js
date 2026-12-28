@@ -20,7 +20,9 @@ const letterKeys = new Map(Array.from(letters, (letter, index) => {
   const upper = letter.toUpperCase();
   return [`Key${upper}`, { letter, upper, index }];
 }));
-const fixedKeys = new Map([['Enter', '\n'], ['Space', ' ']]);
+const fixedKeys = new Map([['Enter', '\n'], ['Space', ' '], ['Tab', '\t']]);
+// Boards drawn as separate pages have one key per destination instead of a toggle.
+export const pageKeys = { Letters: 'letters', Symbols: 'symbols', MoreSymbols: 'moreSymbols', Emoji: 'emoji' };
 const shiftDoubleTapMs = 300;
 
 const words = new Intl.Segmenter(undefined, { granularity: 'word' });
@@ -38,13 +40,15 @@ export function wordStart(value, at) {
   return lineStart + parts[index].index;
 }
 
-export function createPhoneKeyboardTyping() {
+/** `pages`, for a board drawn as separate pages, maps each mode it has to what that page's keys type. */
+export function createPhoneKeyboardTyping(pages) {
   let mode = 'letters';
   let shift = 'off';
   let lastShiftTap = -Infinity;
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
   function keyValue(id) {
+    if (pages && !(mode === 'letters' && letterKeys.has(id))) return pages[mode][id];
     if (id === 'Comma') return mode === 'moreSymbols' ? '<' : ',';
     if (id === 'Period') return mode === 'moreSymbols' ? '>' : '.';
     if (id === 'SymbolExtra') return extraKey[mode];
@@ -58,7 +62,8 @@ export function createPhoneKeyboardTyping() {
   /** What holding a key types. Letters take theirs from the artwork. */
   function alternateFor(id, printed) {
     if (mode === 'letters') return printed || undefined;
-    return symbolPages[mode] ? symbolAlternates.get(keyValue(id)) : undefined;
+    // A phone's own symbol page has only what is drawn on it.
+    return symbolPages[mode] && !pages ? symbolAlternates.get(keyValue(id)) : undefined;
   }
 
   /** The page to show after typing `text` on a symbol page. `before` is what precedes it. */
@@ -90,6 +95,12 @@ export function createPhoneKeyboardTyping() {
       return;
     }
     resetShiftTap();
+    if (pages && id in pageKeys) {
+      if (!pages[pageKeys[id]]) return;
+      mode = pageKeys[id];
+      if (shift === 'once') shift = 'off';
+      return;
+    }
     if (id === 'Symbols' || id === 'Emoji') {
       if (id === 'Symbols') mode = mode === 'letters' ? 'symbols' : 'letters';
       else mode = mode === 'emoji' ? 'letters' : 'emoji';
