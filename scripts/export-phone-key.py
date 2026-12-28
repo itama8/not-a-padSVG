@@ -26,7 +26,7 @@ def main():
         parser.error(f"unknown key {args.key!r}. Use --list to see the available IDs.")
 
     key = keys[args.key]
-    if "data-symbol-only" in key.attrib:
+    if key.attrib.keys() & {"data-symbol-only", "data-emoji-only"}:
         key.attrib.pop("style", None)
     outline = key.find("svg:rect", NS)
     x, y, width, height = (float(outline.attrib[name]) for name in ("x", "y", "width", "height"))
@@ -41,7 +41,7 @@ def main():
     title = ET.SubElement(image, f"{{{SVG}}}title", id="title")
     label = args.key.removeprefix("Key")
     alternate = key.find("svg:text[@class='alternate']", NS)
-    title.text = f"{label} key" if alternate is None else f"{label} key, long-press {alternate.text}"
+    title.text = f"{label} key" if alternate is None or not alternate.text else f"{label} key, long-press {alternate.text}"
     image.append(keyboard.find("svg:style", NS))
     icon = key.find("svg:use", NS)
     if icon is not None:

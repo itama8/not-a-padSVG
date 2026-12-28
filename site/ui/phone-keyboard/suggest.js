@@ -101,7 +101,7 @@ export function createSuggestions(text, own = [], learner = null) {
       teachAll();
     },
     get usable() { return Boolean(swipe); },
-    swipe: (points, previous) => reorder(swipe.read(points, 12), learner, previous).slice(0, 3).map(entry => entry.word),
+    swipe: (points, previous, count = 3) => reorder(swipe.read(points, 12), learner, previous).slice(0, count).map(entry => entry.word),
     typed: (word, previous) => reorder(typed.read(word, 8), learner, previous).slice(0, 3).map(entry => entry.word),
     /** Tell the learner how a word turned out. */
     note(event) { teach(learner?.note(event)); },

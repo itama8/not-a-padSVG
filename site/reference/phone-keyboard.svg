@@ -64,6 +64,34 @@
     <symbol id="return" viewBox="0 0 20 20">
       <path d="M17.5 5v3a2 2 0 0 1-2 2H2.5m5-5-5 5 5 5"/>
     </symbol>
+    <symbol id="search" viewBox="0 0 20 20">
+      <circle cx="8.75" cy="8.75" r="5.75"/><path d="m13 13 4.5 4.5"/>
+    </symbol>
+    <symbol id="people" viewBox="0 0 20 20">
+      <circle cx="10" cy="6" r="3.25"/><path d="M3.5 17.5a6.5 6.5 0 0 1 13 0"/>
+    </symbol>
+    <symbol id="nature" viewBox="0 0 20 20">
+      <path d="M4.5 15.5C2.5 8 8 3.5 17 3c.5 9-4 14.5-11 13M3 18 12 8.5"/>
+    </symbol>
+    <symbol id="food" viewBox="0 0 20 20">
+      <path d="M3 7h11v5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 3 12ZM14 8.5h1a2.25 2.25 0 0 1 0 4.5h-1.2M7 2.5v2m3-2v2"/>
+    </symbol>
+    <symbol id="travel" viewBox="0 0 20 20">
+      <path d="M3 14.5V10l2-5h10l2 5v4.5ZM3 10h14M4.5 14.5V17m11-2.5V17M6 12.3h.1m7.8 0h.1"/>
+    </symbol>
+    <symbol id="activities" viewBox="0 0 20 20">
+      <circle cx="10" cy="10" r="7.5"/>
+      <path d="M2.5 10h15M10 2.5v15M4.7 4.7a7.5 7.5 0 0 1 0 10.6M15.3 4.7a7.5 7.5 0 0 0 0 10.6"/>
+    </symbol>
+    <symbol id="objects" viewBox="0 0 20 20">
+      <path d="M7.5 14.5c0-2-2.5-3-2.5-6.5a5 5 0 0 1 10 0c0 3.5-2.5 4.5-2.5 6.5ZM8 17.5h4"/>
+    </symbol>
+    <symbol id="symbols" viewBox="0 0 20 20">
+      <path d="M10 16.5C4.5 12.5 2.5 10 2.5 7.25a3.9 3.9 0 0 1 7.5-1.5 3.9 3.9 0 0 1 7.5 1.5c0 2.75-2 5.25-7.5 9.25Z"/>
+    </symbol>
+    <symbol id="flags" viewBox="0 0 20 20">
+      <path d="M4.5 17.5v-15c4-2 7 2 11.5 0v8.5c-4.5 2-7.5-2-11.5 0"/>
+    </symbol>
   </defs>
   <rect class="board-outline" x="1" y="1" width="398" height="280" rx="12"/>
   <g class="suggestions" aria-hidden="true">
@@ -177,6 +205,7 @@
   <g data-key="SymbolExtra" data-symbol-only="" style="display: none">
     <rect class="key-outline" x="354" y="107" width="34" height="44" rx="5"/>
     <text class="key-legend" x="371" y="136">/</text>
+    <text class="alternate" x="384" y="117"></text>
   </g>
   <g aria-label="Bottom letter row">
     <g data-key="Shift" class="utility">
@@ -220,9 +249,11 @@
       <text class="key-legend" x="314" y="191">m</text>
       <text class="alternate" x="327" y="172">?</text>
     </g>
-    <g data-key="Backspace" class="utility">
-      <rect class="key-outline" x="335" y="162" width="53" height="44" rx="5"/>
-      <use class="icon" href="#backspace" x="351.5" y="174" width="20" height="20"/>
+    <g data-emoji-drop="55">
+      <g data-key="Backspace" class="utility">
+        <rect class="key-outline" x="335" y="162" width="53" height="44" rx="5"/>
+        <use class="icon" href="#backspace" x="351.5" y="174" width="20" height="20"/>
+      </g>
     </g>
   </g>
   <g aria-label="Controls">
@@ -237,6 +268,11 @@
     <g data-key="Emoji" class="utility">
       <rect class="key-outline" x="107" y="217" width="34" height="44" rx="5"/>
       <use class="icon" href="#smile" x="114" y="229" width="20" height="20"/>
+    </g>
+    <g data-key="Search" data-emoji-only="" class="utility" style="display: none">
+      <rect class="key-outline" x="69" y="217" width="72" height="44" rx="5"/>
+      <use class="icon" href="#search" x="75" y="230.5" width="17" height="17"/>
+      <text class="key-legend" x="115" y="246">Search</text>
     </g>
     <g data-key="Space" class="utility">
       <rect class="key-outline" x="145" y="217" width="148" height="44" rx="5"/>
