@@ -45,3 +45,21 @@ labs together.
   44px controls; behavior unchanged).
 - New: `lab.css`, `lab.js`, `index.html` (this README's proposal).
 - Untouched: `scatter.js` (same control IDs), `site/ui/*`, `site/index.html`.
+
+## Conversation and draft timeline
+
+[The timeline lab](thread-timeline.html) shows the SVG strand and its
+conversation and draft marks. It imports
+[`mountThreadTimeline`](../ui/thread-timeline/index.js) and
+[`timeline.css`](../ui/thread-timeline/timeline.css). The component keeps the
+two selections independent and replays the animation when you select the same
+mark again. Moons is the component default. The lab supplies simple speech and
+document SVGs. The five treatments from the Omakase v2 review experiment at
+`dbf67bf6` (accepted in `a1cfb050`) are available through `setAppearance`.
+
+Each step supplies a `conversation` label and optionally a `draft` label.
+Selections refer to the originating step index, and `onSelect` reports both
+indices when the user makes a change. Hosts can supply a decorative SVG via
+`renderMark` and enable it with `setAppearance("custom")`. Use `update` to
+append steps or change selections together, and `destroy` when removing the
+component.

@@ -1,0 +1,169 @@
+.thread-timeline:not([data-appearance="custom"]) :is(.timeline-node, .timeline-draft)::after {
+  content: ""; box-sizing: border-box; border: 1.5px solid var(--strand);
+  transition: all 260ms var(--spring);
+}
+.timeline-control:hover > .timeline-node::after, .timeline-control:hover > .timeline-draft::after { border-color: var(--timeline-accent); }
+.timeline-step[data-target="true"] .timeline-draft::after { background: var(--timeline-accent); border-color: var(--timeline-accent); }
+.timeline-pending .timeline-node::after { animation: timeline-pending-breathe 1.2s ease-in-out infinite alternate; }
+@keyframes timeline-pending-breathe { from { opacity: .3; } to { opacity: 1; } }
+
+/* Pods: a large soft shape for the exchange with a smaller one fused beneath
+   it for its draft. Choosing the draft drops the small one away from its parent; the neck stretches and snaps. They are gummy objects:
+   a selected one warms to dim amber and glows faintly, never a flat cutout. */
+.thread-timeline[data-appearance="pods"] { --line-y: 36px; }
+.thread-timeline[data-appearance="pods"] .timeline-pod { display: block; }
+.thread-timeline[data-appearance="pods"] .timeline-node::after, .thread-timeline[data-appearance="pods"] .timeline-draft::after { display: none; }
+.timeline-pod-big, .timeline-pod-small, .timeline-pod-glow, .timeline-pod-all { transform-box: fill-box; transform-origin: center; }
+.timeline-pod-body { opacity: .9; }
+.timeline-pod-big, .timeline-pod-small {
+  fill: color-mix(in srgb, var(--timeline-ink) 40%, var(--timeline-paper));
+  transition: transform 560ms var(--spring), fill 320ms ease;
+}
+.timeline-pod-glow {
+  fill: var(--timeline-accent); opacity: 0; filter: blur(5px);
+  transition: transform 560ms var(--spring), opacity 360ms ease;
+}
+.timeline-step[data-shown="true"] .timeline-pod-big { transform: scale(1.1); fill: color-mix(in srgb, var(--timeline-accent) 56%, #2a2013); }
+.timeline-step[data-shown="true"] .timeline-glow-big { opacity: .3; transform: scale(1.1); }
+.timeline-step[data-target="true"] .timeline-pod-small { transform: translateY(12px); fill: color-mix(in srgb, var(--timeline-accent) 56%, #2a2013); }
+.timeline-step[data-target="true"] .timeline-glow-small { opacity: .34; transform: translateY(12px); }
+.timeline-step:has(.timeline-control:hover > .timeline-node):not([data-shown="true"]) .timeline-pod-big,
+.timeline-step:has(.timeline-control:hover > .timeline-draft):not([data-target="true"]) .timeline-pod-small { fill: color-mix(in srgb, var(--timeline-ink) 62%, var(--timeline-paper)); }
+.timeline-step:not([data-target="true"]):has(.timeline-control:hover > .timeline-draft) .timeline-pod-small { transform: translateY(3px); }
+.timeline-pod-enter .timeline-pod-all { animation: timeline-pod-in 560ms var(--spring) both; }
+@keyframes timeline-pod-in { from { opacity: 0; transform: scale(.2); } }
+.timeline-pending .timeline-pod-big { animation: timeline-pod-breathe 1.1s ease-in-out infinite alternate; }
+@keyframes timeline-pod-breathe { from { opacity: .3; transform: scale(.8); } to { opacity: .9; transform: scale(1.04); } }
+
+/* Constellation: small stars on a dotted line, set slightly off level. */
+.thread-timeline[data-appearance="stars"] .timeline-string-line { stroke: var(--strand); stroke-dasharray: 1 3; }
+.thread-timeline[data-appearance="stars"] .timeline-node::after {
+  width: 15px; height: 15px; border: 0; border-radius: 0; background: var(--timeline-ink);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  transition: background 160ms ease, scale 420ms var(--spring), rotate 420ms var(--spring);
+}
+.thread-timeline[data-appearance="stars"] .timeline-step:nth-child(odd of .timeline-step) .timeline-node::after { translate: 0 -3px; }
+.thread-timeline[data-appearance="stars"] .timeline-step:nth-child(even of .timeline-step) .timeline-node::after { translate: 0 3px; }
+.thread-timeline[data-appearance="stars"] .timeline-control:hover > .timeline-node::after { background: var(--timeline-accent); }
+.thread-timeline[data-appearance="stars"] .timeline-step[data-shown="true"] .timeline-node::after { background: var(--timeline-accent); scale: 1.5; rotate: 90deg; }
+.thread-timeline[data-appearance="stars"] .timeline-step[data-shown="true"] .timeline-node { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--timeline-accent) 55%, transparent)); }
+.thread-timeline[data-appearance="stars"] .timeline-draft::before {
+  content: ""; position: absolute; left: calc(50% - .5px); top: -8px; width: 0; height: 11px;
+  border-left: 1px dotted var(--strand);
+}
+.thread-timeline[data-appearance="stars"] .timeline-draft::after { width: 9px; height: 9px; border-radius: 50%; }
+.thread-timeline[data-appearance="stars"] .timeline-draft::before { transform-origin: 50% 0; transition: transform 420ms var(--spring), border-color 200ms ease; }
+.thread-timeline[data-appearance="stars"] .timeline-draft::after { transition: transform 460ms var(--spring), background 200ms ease, border-color 200ms ease; }
+/* Hovering note text tugs it down on its stem with a small bounce. */
+.thread-timeline[data-appearance="stars"] .timeline-control:hover > .timeline-draft::before { transform: scaleY(1.3); border-left-color: var(--timeline-accent); }
+.thread-timeline[data-appearance="stars"] .timeline-control:hover > .timeline-draft::after { transform: translateY(4px) scale(1.4); }
+.thread-timeline[data-appearance="stars"] .timeline-step[data-target="true"] .timeline-draft::after { transform: translateY(3px); }
+.thread-timeline[data-appearance="stars"] .timeline-step[data-target="true"] .timeline-control:hover > .timeline-draft::after { transform: translateY(4px) scale(1.25); }
+
+/* Comets: a star-chart take on the same sky. Each exchange is a charted star,
+   a ring with a point at its centre, that throws out rays when shown. Its
+   note text is a comet resting beside it; choosing it sends the comet
+   streaking down with its tail drawn out behind. */
+.thread-timeline[data-appearance="comets"] .timeline-string-line { stroke: var(--strand); stroke-dasharray: 2 5; }
+.thread-timeline[data-appearance="comets"] .timeline-node::before {
+  content: ""; position: absolute; left: calc(50% - 11px); top: calc(50% - 11px); width: 22px; height: 22px; border-radius: 50%;
+  background: repeating-conic-gradient(from -3deg, var(--timeline-accent) 0 6deg, transparent 6deg 45deg);
+  mask: radial-gradient(circle, transparent 0 6.5px, #000 7px 10.5px, transparent 11px);
+  opacity: 0; scale: .35; rotate: -45deg;
+  transition: scale 520ms var(--spring), rotate 640ms var(--spring), opacity 220ms ease;
+}
+.thread-timeline[data-appearance="comets"] .timeline-step[data-shown="true"] .timeline-node::before { opacity: .9; scale: 1; rotate: 0deg; }
+.thread-timeline[data-appearance="comets"] .timeline-control:hover > .timeline-node::before { opacity: .45; scale: .8; rotate: -20deg; }
+.thread-timeline[data-appearance="comets"] .timeline-node::after {
+  width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--timeline-ink);
+  background: radial-gradient(circle, var(--timeline-ink) 0 1.4px, var(--timeline-paper) 1.9px);
+  transition: scale 420ms var(--spring), border-color 220ms ease;
+}
+.thread-timeline[data-appearance="comets"] .timeline-step[data-shown="true"] .timeline-node::after {
+  border-color: var(--timeline-accent); scale: 1.15;
+  background: radial-gradient(circle, var(--timeline-accent) 0 2.2px, var(--timeline-paper) 2.7px);
+}
+.thread-timeline[data-appearance="comets"] .timeline-draft::after {
+  width: 6px; height: 6px; border: 0; border-radius: 50%; background: var(--timeline-ink);
+  transition: transform 640ms var(--spring), background 240ms ease;
+}
+.thread-timeline[data-appearance="comets"] .timeline-draft::before {
+  content: ""; position: absolute; left: calc(50% - .75px); top: -10px; width: 1.5px; height: 16px; border-radius: 1px;
+  background: linear-gradient(to top, var(--timeline-ink), transparent);
+  transform-origin: 50% 100%; transform: rotate(38deg) scaleY(.4);
+  transition: transform 640ms var(--spring);
+}
+.thread-timeline[data-appearance="comets"] .timeline-control:hover > .timeline-draft::after { transform: translate(-2px, 2.5px) scale(1.2); background: var(--timeline-accent); }
+.thread-timeline[data-appearance="comets"] .timeline-control:hover > .timeline-draft::before { transform: translate(-2px, 2.5px) rotate(38deg) scaleY(.75); }
+.thread-timeline[data-appearance="comets"] .timeline-step[data-target="true"] .timeline-draft::after { transform: translate(-6px, 8px) scale(1.3); background: var(--timeline-accent); }
+.thread-timeline[data-appearance="comets"] .timeline-step[data-target="true"] .timeline-draft::before {
+  transform: translate(-6px, 8px) rotate(38deg) scaleY(1.15);
+  background: linear-gradient(to top, var(--timeline-accent), transparent);
+}
+
+/* Moons: each exchange is a thin crescent that waxes to full when shown. Its
+   note text is a small satellite that swings down into orbit when chosen. */
+.thread-timeline[data-appearance="moons"] .timeline-node::after {
+  width: 16px; height: 16px; border-radius: 50%; border-width: 1px; background: var(--timeline-paper);
+  box-shadow: inset 3px 0 0 0 var(--timeline-ink);
+  transition: box-shadow 560ms cubic-bezier(.4, 0, .2, 1), border-color 240ms ease, scale 420ms var(--spring);
+}
+.thread-timeline[data-appearance="moons"] .timeline-control:hover > .timeline-node::after { box-shadow: inset 7px 0 0 0 var(--timeline-ink); }
+.thread-timeline[data-appearance="moons"] .timeline-step[data-shown="true"] .timeline-node::after {
+  box-shadow: inset 17px 0 0 0 var(--timeline-accent); border-color: var(--timeline-accent); scale: 1.14;
+}
+.thread-timeline[data-appearance="moons"] .timeline-draft::after {
+  width: 7px; height: 7px; border-radius: 50%; border-width: 1px; background: var(--timeline-paper);
+  transform-origin: 50% -17px; transform: rotate(-62deg);
+  transition: transform 680ms var(--spring), background 240ms ease, border-color 240ms ease;
+}
+.thread-timeline[data-appearance="moons"] .timeline-control:hover > .timeline-draft::after { transform: rotate(-44deg); }
+.thread-timeline[data-appearance="moons"] .timeline-step[data-target="true"] .timeline-draft::after { transform: rotate(0deg) translateY(3px); background: var(--timeline-accent); }
+
+/* Prism: the timeline is a beam of light and each exchange is a glass prism
+   on it. Showing an exchange turns the prism over and lights it. Its note
+   text is the light leaving the prism: one faint ray at rest, which fans out
+   into a small spectrum when chosen. */
+.thread-timeline[data-appearance="prism"] .timeline-node { transition: rotate 640ms var(--spring), scale 520ms var(--spring); }
+.thread-timeline[data-appearance="prism"] .timeline-step[data-shown="true"] .timeline-node { rotate: 180deg; scale: 1.22; }
+.thread-timeline[data-appearance="prism"] .timeline-node::before, .thread-timeline[data-appearance="prism"] .timeline-node::after {
+  content: ""; position: absolute; border: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.thread-timeline[data-appearance="prism"] .timeline-node::before {
+  left: calc(50% - 8px); top: calc(50% - 8px); width: 16px; height: 14px;
+  background: var(--timeline-ink); transition: background 240ms ease;
+}
+.thread-timeline[data-appearance="prism"] .timeline-node::after {
+  left: calc(50% - 5.5px); top: calc(50% - 5.05px); width: 11px; height: 9.6px;
+  background: var(--timeline-paper); transition: background 360ms ease;
+}
+.thread-timeline[data-appearance="prism"] .timeline-control:hover > .timeline-node::before,
+.thread-timeline[data-appearance="prism"] .timeline-step[data-shown="true"] .timeline-node::before { background: var(--timeline-accent); }
+.thread-timeline[data-appearance="prism"] .timeline-step[data-shown="true"] .timeline-node::after {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--timeline-accent) 82%, var(--timeline-paper)), color-mix(in srgb, var(--timeline-accent) 24%, var(--timeline-paper)));
+}
+.thread-timeline[data-appearance="prism"] .timeline-draft {
+  top: -6px; height: 30px; padding: 0;
+  background: linear-gradient(var(--timeline-ink), transparent) center 0 / 1.5px 9px no-repeat;
+  transition: background-size 520ms var(--spring);
+}
+.thread-timeline[data-appearance="prism"] .timeline-draft::before, .thread-timeline[data-appearance="prism"] .timeline-draft::after {
+  content: ""; position: absolute; left: calc(50% - .75px); top: 0; width: 1.5px; height: 22px; border: 0; border-radius: 1px;
+  background: linear-gradient(var(--timeline-ink), transparent);
+  transform-origin: 50% 0; transform: rotate(0deg) scaleY(.5);
+  transition: transform 640ms var(--spring);
+}
+.thread-timeline[data-appearance="prism"] .timeline-control:hover > .timeline-draft { background-size: 1.5px 13px; }
+.thread-timeline[data-appearance="prism"] .timeline-control:hover > .timeline-draft::before { transform: rotate(13deg) scaleY(.72); }
+.thread-timeline[data-appearance="prism"] .timeline-control:hover > .timeline-draft::after { transform: rotate(-13deg) scaleY(.72); }
+.thread-timeline[data-appearance="prism"] .timeline-step[data-target="true"] .timeline-draft {
+  background-image: linear-gradient(var(--timeline-accent), transparent); background-size: 1.5px 25px;
+}
+.thread-timeline[data-appearance="prism"] .timeline-step[data-target="true"] .timeline-draft::before {
+  transform: rotate(30deg) scaleY(1);
+  background: linear-gradient(color-mix(in srgb, var(--timeline-accent) 30%, #6fd3e0), transparent);
+}
+.thread-timeline[data-appearance="prism"] .timeline-step[data-target="true"] .timeline-draft::after {
+  transform: rotate(-30deg) scaleY(1);
+  background: linear-gradient(color-mix(in srgb, var(--timeline-accent) 40%, #e58aa6), transparent);
+}

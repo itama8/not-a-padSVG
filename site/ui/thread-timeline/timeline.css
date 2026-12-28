@@ -1,0 +1,92 @@
+@import "./artwork.css";
+
+.thread-timeline {
+  --timeline-ink: GrayText;
+  --timeline-accent: #a56900;
+  --timeline-paper: Canvas;
+  --strand: color-mix(in srgb, var(--timeline-ink) 62%, transparent);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --line-y: 28px;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+
+@media (prefers-color-scheme: dark) {
+  .thread-timeline { --timeline-accent: #ffce76; }
+}
+
+.timeline-track {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: calc(var(--step-count, 0) * 56px);
+}
+
+.timeline-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 56px;
+  max-width: 120px;
+}
+
+.timeline-string {
+  position: absolute;
+  left: 0;
+  top: var(--line-y);
+  width: 100%;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.timeline-string path {
+  fill: none;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.timeline-string-line { stroke: color-mix(in srgb, var(--strand) 70%, transparent); }
+.timeline-string .timeline-string-glow { stroke-width: 1.6; opacity: 0; }
+.timeline-string stop { stop-color: var(--timeline-accent); }
+
+.timeline-control {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--timeline-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.timeline-control:focus-visible { outline: 2px solid var(--timeline-accent); outline-offset: -3px; }
+.timeline-control[aria-disabled="true"] { cursor: default; }
+.timeline-node, .timeline-draft {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.timeline-node { top: 14px; height: 28px; align-items: center; }
+.timeline-draft { top: 0; height: 24px; align-items: flex-start; padding-top: 3px; }
+.timeline-pending { min-height: 44px; }
+.timeline-pod {
+  display: none;
+  position: absolute;
+  top: 21px;
+  left: calc(50% - 22px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.thread-timeline:not([data-appearance="custom"]) .timeline-custom-mark { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .thread-timeline *,
+  .thread-timeline *::before,
+  .thread-timeline *::after { animation: none !important; transition: none !important; }
+}
