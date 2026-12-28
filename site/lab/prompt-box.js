@@ -35,6 +35,10 @@ const work = node('div', { className: 'pbl-work' });
 const jargon = 'Sushi Omakase manhole sewer invert inverts slope slopes gradient pipe pipes outfall culvert chainage catchment velocity diameter topsoil backfill steepen tank clarifier sludge influent effluent weir headloss localhost'.split(' ');
 const box = createPromptBox(stage, {
   learner,
+  emojiMemory: {
+    load: () => JSON.parse(loadPref('emoji', 'null')),
+    save: used => savePref('emoji', JSON.stringify(used)),
+  },
   words: [...jargon, ...cards.flatMap(card => card.name.split(' '))],
   onSend: (text, chips) => { queue.push({ text, chips }); picked.clear(); marks(); if (!run) next(); },
   onProgress: t => frameMap(t),

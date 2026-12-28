@@ -59,6 +59,22 @@ were of words we do not have, mostly names. The previous word is not used yet.
 
 Do not tune on the checked set. Rerun both when a weight or the word list changes.
 
+### Emoji and symbols
+
+The case: emoji were 26 faces on the letter keys, and ± ≤ ≥ ² ³ Ø were missing.
+
+- The grid covers the suggestions and three rows of keys, so the box keeps its height. The bottom row
+  stays, with Search in it, and Backspace moves down to join it.
+- Search has its own field. Keys, swipes, sliding on Space and Backspace all act on that field while it
+  is open, and the draft keeps its text and caret. A swipe read as several possible words takes the first
+  that finds an emoji. After a pick, the results stay for another tap and the keys go back to the draft.
+- Words looked up are not learned or recorded.
+- Emoji newer than the phone's font are left out, tested once per Emoji version.
+- After a symbol such as ± or ≤, or a point after a digit, the numbers show. Other symbols return to letters.
+
+The artwork for the categories, the Search key and the moved Backspace is in `phone-keyboard.svg`
+(`data-emoji-only`, `data-emoji-drop`), used by every host of the keyboard.
+
 ### Learning from real use
 
 `node scripts/lab-server.mjs` serves the site and prints where recordings go, a folder outside the

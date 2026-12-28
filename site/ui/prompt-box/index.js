@@ -25,7 +25,7 @@ const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}
 const REST = 52;
 const keyRatio = 238 / 400;
 
-export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}, onChange = () => {}, words = [], learner = null } = {}) {
+export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}, onChange = () => {}, words = [], learner = null, emojiMemory } = {}) {
   const el = document.createElement('section');
   el.className = 'pb';
   el.setAttribute('aria-label', 'Prompt box');
@@ -177,7 +177,7 @@ export function createPromptBox(host, { onSend = () => {}, onProgress = () => {}
   for (const button of el.querySelectorAll('.pb-actions [data-room]'))
     button.addEventListener('click', () => open(state.room === button.dataset.room ? null : button.dataset.room));
   const ready = mountPhoneKeyboard($('.pb-keyhost'), {
-    input, haptic: 20, suggest: createSuggestions(wordList(), words, learner), launcher: keyToggle, restoreFocus: () => {},
+    input, haptic: 20, suggest: createSuggestions(wordList(), words, learner), emojiMemory, launcher: keyToggle, restoreFocus: () => {},
     onReserve(rect) {
       if (state.keys === Boolean(rect)) return;
       state.keys = Boolean(rect);
