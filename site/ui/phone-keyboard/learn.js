@@ -11,7 +11,7 @@ export const learnWeights = { used: .5, usedMost: 1.6, after: 1.1, afterMost: 3,
 
 export function createLearner({ load = () => null, save = () => {}, record = () => {}, weights = learnWeights } = {}) {
   const words = new Map(), pairs = new Map(), swaps = new Map();
-  let on = true;
+  let on = true, takenBack = false;
   const listeners = new Set();
   function restore(profile) {
     for (const [name, map] of [['words', words], ['pairs', pairs], ['swaps', swaps]])
@@ -49,13 +49,17 @@ export function createLearner({ load = () => null, save = () => {}, record = () 
     note(event) {
       if (!on) return null;
       record(event);
-      if (event.outcome === 'removed') return null;
-      const key = event.word.toLowerCase();
-      const seen = count(words, key, limits.words, event.word);
+      // Spelling a word out after taking a swipe back means the swipe could not find it. Once is enough.
+      const spelled = takenBack && event.outcome === 'typed';
+      takenBack = event.outcome === 'removed';
+      if (takenBack) return null;
+      const key = event.word.toLowerCase(), before = words.get(key)?.[0] ?? 0;
+      let seen = count(words, key, limits.words, event.word);
+      if (spelled && seen < 2) seen = count(words, key, limits.words, event.word);
       if (event.previous) count(pairs, `${event.previous} ${key}`, limits.pairs);
       if (event.outcome === 'picked') count(swaps, `${event.words[0].toLowerCase()} ${key}`, limits.swaps);
       save({ words: [...words], pairs: [...pairs], swaps: [...swaps] });
-      return seen === 2 ? event.word : null;
+      return before < 2 && seen > 1 ? event.word : null;
     },
   };
 }

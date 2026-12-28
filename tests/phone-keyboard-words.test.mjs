@@ -62,3 +62,14 @@ test('a word missing from the list is offered after two uses', async () => {
   suggest.note({ word: 'Chainmap', words: [], outcome: 'typed' });
   assert.equal(suggest.typed('chainm')[0], 'Chainmap');
 });
+
+test('a word spelled out after a swipe is taken back can be swiped next time', async () => {
+  const suggest = createSuggestions('the 200\nlocalist 45\n', [], createLearner());
+  await suggest.ready;
+  suggest.layout(centres);
+  const path = [...'localhost'].map(letter => centres[letter]);
+  assert.equal(suggest.swipe(path)[0], 'localist');
+  suggest.note({ word: 'localist', words: ['localist'], outcome: 'removed' });
+  suggest.note({ word: 'localhost', words: [], outcome: 'typed' });
+  assert.equal(suggest.swipe(path)[0], 'localhost');
+});

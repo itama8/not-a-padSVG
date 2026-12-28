@@ -12,7 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const chromium = process.env.CHROMIUM || 'chromium';
 const chromiumAvailable = spawnSync(chromium, ['--version']).status === 0;
 const site = new URL('../site/', import.meta.url);
-const contentTypes = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css' };
+const contentTypes = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css', '.txt': 'text/plain' };
 
 async function until(probe) {
   for (let tries = 0; tries < 100; tries++) {
@@ -350,7 +350,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     assert.equal(await value(), 'AS');
 
     await tap(symbols);
-    assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'More symbols');
+    assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Engineering symbols');
     assert.equal(await evaluate("key('Shift').hasAttribute('aria-pressed')"), false);
     const one = await point('KeyQ', 1);
     await down(one);
@@ -358,7 +358,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await up(one);
     await tap(await point('KeyP', 1));
     assert.equal(await value(), 'AS10');
-    assert.equal(await evaluate("key('KeyQ').getAttribute('aria-label')"), '1');
+    assert.equal(await evaluate("key('KeyQ').getAttribute('aria-label')"), '1, hold for ½');
     await until(() => evaluate("keyboard.querySelector('.key-preview').hidden"));
     const symbolA = await point('KeyA', 1);
     assert.ok(symbolA.x < a.x);
@@ -381,13 +381,42 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
 
     await tap(symbols);
     await tap(shift);
+    await tap(shift);
     assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Numbers and symbols');
-    assert.equal(await evaluate("key('KeyT').getAttribute('aria-label')"), '√');
-    await tap(await point('KeyT', 1));
+    assert.equal(await evaluate("key('KeyR').getAttribute('aria-label')"), '•');
+    await tap(await point('KeyR', 1));
     await tap(a);
     await tap(shift);
     await tap(s);
-    assert.equal(await value(), 'AS10@/√As');
+    assert.equal(await value(), 'AS10@/•As');
+
+    // The emoji grid scrolls without typing, and search never types into the draft.
+    await clear();
+    await tap(await point('Emoji', 1));
+    const cell = '.emoji-grid .emoji-cell:nth-child(12)';
+    await until(() => evaluate(`Boolean(keyboard.querySelector('${cell}'))`));
+    const emoji = await actionPoint(cell);
+    await down(emoji);
+    for (let i = 1; i <= 8; i++) { await delay(16); await move({ ...emoji, y: emoji.y - i * 12 }); }
+    await up({ ...emoji, y: emoji.y - 96 });
+    await until(() => evaluate("keyboard.querySelector('.emoji-grid').scrollTop > 20"));
+    await delay(400);
+    assert.equal(await value(), '');
+    await tap(await actionPoint('.emoji-tabs button'));
+    await delay(150);
+    const [left, right] = [await actionPoint('.emoji-grid .emoji-cell'), { ...(await actionPoint('.emoji-grid .emoji-cell:nth-child(3)')), id: 2 }];
+    await down(left); await down(right); await up(left); await up(right);
+    assert.equal(await value(), '😀😄');
+    await tap(await point('Backspace', 1));
+    assert.equal(await value(), '😀');
+    await tap(await point('Search', 1));
+    for (const id of ['KeyF', 'KeyI', 'KeyR', 'KeyE']) await tap(await point(id, 1));
+    assert.equal(await evaluate("keyboard.querySelector('.find input').value"), 'fire');
+    assert.equal(await value(), '😀');
+    await tap(await actionPoint('.find-results .emoji-cell'));
+    await tap(s);
+    assert.equal(await value(), '😀🔥s');
+    assert.equal(await evaluate("keyboard.querySelector('.find').hidden"), true);
 
     // The same component is hosted by X-Ray. Exercise actual launcher clicks and
     // obstacle placement across roomy, narrow, and short viewports.

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Prompt box · not-a-padSVG</title>
+  <link rel="stylesheet" href="./lab.css">
+  <link rel="stylesheet" href="../ui/prompt-box/prompt-box.css">
+  <link rel="stylesheet" href="./prompt-box.css">
+</head>
+<body class="lab">
+  <p class="lab-crumbs"><a href="./index.html">Labs</a> / <span aria-current="page">Prompt box</span></p>
+  <div class="lab-head"><h1>Prompt box</h1></div>
+  <p class="lab-lede">
+    <strong>Tests:</strong> one object that becomes the editor, map, menu and progress view.
+    <strong>Try:</strong> type half a prompt, open the map, move somewhere, open a document, then finish the prompt and send it. On a phone, swipe a word into the emoji search.
+    <strong>Good:</strong> it always looks like the same box, and the draft never goes away. Sushi's work here is scripted.
+  </p>
+  <div class="lab-controls">
+    <fieldset><legend>Screen</legend><div class="lab-segment" data-set="screen">
+      <button type="button" value="desktop" aria-pressed="true">Desktop</button><button type="button" value="phone" aria-pressed="false">Phone</button></div></fieldset>
+    <fieldset><legend>Motion</legend><div class="lab-segment" data-set="motion">
+      <button type="button" value="firm" aria-pressed="true">Firm</button><button type="button" value="loose" aria-pressed="false">Loose</button><button type="button" value="slow" aria-pressed="false">Slowed 6×</button></div></fieldset>
+    <fieldset><legend>Colour</legend><div class="lab-segment" data-set="tone">
+      <button type="button" value="paper" aria-pressed="false">Paper</button><button type="button" value="ink" aria-pressed="true">Ink</button></div></fieldset>
+  </div>
+  <div class="lab-stage pbl-stage" id="stage" data-screen="desktop">
+    <div class="pbl-surface" id="surface"><div class="pbl-world" id="world"></div></div>
+    <div class="pbl-feel"><button type="button" id="learn" aria-pressed="true">Learning on</button><button type="button" id="buzz"></button><button type="button" id="feel">Firm</button></div>
+    <article class="pbl-doc" id="doc" hidden></article>
+  </div>
+  <p class="lab-hint">Drag to move, scroll to zoom, click a card to attach it, double-click to open it. Typing anywhere goes to the box. Escape steps back.</p>
+  <script type="module" src="./prompt-box.js"></script>
+</body>
+</html>
