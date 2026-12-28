@@ -45,3 +45,42 @@ labs together.
   44px controls; behavior unchanged).
 - New: `lab.css`, `lab.js`, `index.html` (this README's proposal).
 - Untouched: `scatter.js` (same control IDs), `site/ui/*`, `site/index.html`.
+
+## Swipe typing: how it was tuned
+
+The weights in `site/ui/phone-keyboard/swipe.js` come from real swipes, in the MIT-licensed
+[FUTO swipe dataset](https://huggingface.co/datasets/futo-org/swipe.futo.org). The data is not in
+this repository. Weights were chosen on the first 24 MB of `dev.jsonl` and checked on the first
+24 MB of `test.jsonl`, which come from different people (58 in each).
+
+On the 4,548 checked swipes, for words in our list and with no project words added, the first
+guess was right 88.9% of the time and the word was in the first three 96.1%. Another 223 swipes
+were of words we do not have, mostly names. The previous word is not used yet.
+
+Do not tune on the checked set. Rerun both when a weight or the word list changes.
+
+### Emoji and symbols
+
+The case: emoji were 26 faces on the letter keys, and ± ≤ ≥ ² ³ Ø were missing.
+
+- The grid covers the suggestions and three rows of keys, so the box keeps its height. The bottom row
+  stays, with Search in it, and Backspace moves down to join it.
+- Search has its own field. Keys, swipes, sliding on Space and Backspace all act on that field while it
+  is open, and the draft keeps its text and caret. A swipe read as several possible words takes the first
+  that finds an emoji. After a pick, the results stay for another tap and the keys go back to the draft.
+- Words looked up are not learned or recorded.
+- Emoji newer than the phone's font are left out, tested once per Emoji version.
+- After a symbol such as ± or ≤, or a point after a digit, the numbers show. Other symbols return to letters.
+
+The artwork for the categories, the Search key and the moved Backspace is in `phone-keyboard.svg`
+(`data-emoji-only`, `data-emoji-drop`), used by every host of the keyboard.
+
+### Learning from real use
+
+`node scripts/lab-server.mjs` serves the site and prints where recordings go, a folder outside the
+repository. Opening the lab with `?key=` and the key from that folder records each finished word
+with its swipe, what was offered, and whether it was kept, corrected or taken back. Without the key
+the lab learns only inside that browser. `node scripts/swipe-report.mjs` shows how often the first
+guess was right and which words go wrong.
+
+Recordings are what someone typed. Never commit them, and never tune only on one person's.

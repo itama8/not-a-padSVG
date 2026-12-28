@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Buzz test · not-a-padSVG</title>
+  <link rel="stylesheet" href="./lab.css">
+  <style>
+    .steps { display: grid; gap: 20px; margin-top: 20px; font-size: 16px; }
+    .steps button { font: inherit; width: 100%; min-height: 64px; border-radius: 12px; border: 1px solid GrayText; background: Canvas; color: CanvasText; }
+    .steps input { width: 64px; height: 40px; }
+    .steps p { margin: 0 0 8px; }
+    output { display: block; margin-top: 6px; min-height: 1.5em; }
+  </style>
+</head>
+<body class="lab" style="max-width:480px">
+  <h1>Buzz test</h1>
+  <p id="found"></p>
+  <div class="steps">
+    <div><p>1. A long buzz, half a second.</p><button id="long">Long buzz</button><output id="longOut"></output></div>
+    <div><p>2. A short buzz, like a key.</p><button id="short">Short buzz</button><output id="shortOut"></output></div>
+    <div><p>3. Flip this switch with your finger.</p><input id="flip" type="checkbox" switch aria-label="Switch"></div>
+    <div><p>4. This button flips a hidden switch for you.</p><button id="ghost">Flip it for me</button><label id="hiddenLabel" hidden><input type="checkbox" switch tabindex="-1"></label></div>
+  </div>
+  <script>
+    const $ = id => document.getElementById(id), can = 'vibrate' in navigator, sw = 'switch' in HTMLInputElement.prototype;
+    $('found').textContent = `This browser ${can ? 'has' : 'does not have'} web vibration, and ${sw ? 'has' : 'does not have'} the switch control.`;
+    const go = (id, ms) => $(id).addEventListener('click', () => { $(id + 'Out').textContent = !can ? 'Not possible in this browser.' : navigator.vibrate(ms) ? 'The browser accepted it.' : 'The browser refused it.'; });
+    go('long', 500); go('short', 20);
+    $('ghost').addEventListener('click', () => $('hiddenLabel').click());
+  </script>
+</body>
+</html>

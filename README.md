@@ -97,9 +97,23 @@ optionally supply `restoreFocus` to choose where focus goes on close.
 The component mounts its own DOM and stylesheet. It calls `onReserve(rect)`
 on open and resize, and `onReserve(null)` on close. The host owns surrounding
 layout and can supply an async `copyText` handler. The default uses the browser
-clipboard. Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
+clipboard. Pass `input` to type into the host's own text field. The keyboard then hides its
+composer and leaves sending to the host. `haptic` sets the vibration per key in
+milliseconds. Sliding along Space moves the caret. Holding Backspace deletes words. `suggest`, from
+[`suggest.js`](site/ui/phone-keyboard/suggest.js), turns on swipe typing and the row of
+suggestions. The word list and the reading both stay on the device.
+
+The emoji key opens [`emoji.js`](site/ui/phone-keyboard/emoji.js): categories, recents, skin tones and a
+search that the keys and swipes type into, apart from the host's field. It fits the space the keys use.
+Pass `emojiMemory`, as `{ load, save }`, to keep recents and the skin tone between visits. The list,
+[`emoji.txt`](site/ui/phone-keyboard/emoji.txt), loads the first time it is needed. It comes from Unicode
+and CLDR data under the Unicode License v3, which the file carries, and
+[`make-emoji-list.py`](scripts/make-emoji-list.py) rebuilds it. Shift on the symbol keys goes from numbers
+to engineering symbols to the rest. Holding a symbol types the small one in its corner.
+
+Set `--keyboard-ink`, `--keyboard-paper`, and `--keyboard-accent`
 on the host to match its theme. The exported module embeds the SVG, so a
-renderer bundler such as Omakase's can import it without copying extra assets.
+renderer bundler such as Omakase's can import it without copying extra assets. It embeds the emoji list too.
 
 On the home screen, working experiments use X-Ray tiles with a
 `data-experiment` ID and `data-status` of `concept`, `planned`, `cooking`,
@@ -109,7 +123,7 @@ name. Each status has a distinct corner mark.
 ## Checks
 
 Run `node --test tests/*.test.mjs` from the repository root with Node 22.18 or
-later and Python 3.9 or later. The checks cover tile autoplay, keyboard typing,
+later and Python 3.9 or later. The checks cover tile autoplay, keyboard typing, emoji search,
 and the standalone keyboard export.
 
 ## Branches

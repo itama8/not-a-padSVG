@@ -1,4 +1,6 @@
-import { createPhoneKeyboardTyping } from './typing.js?v=1.4.1';
+import { createPhoneKeyboardTyping } from './typing.js?v=1.8.1';
+import { stepCaret, revealCaret } from './caret.js?v=1.8.1';
+import { createEmojiPanel, emojiStyles } from './emoji.js?v=1.8.1';
 
 // The export script embeds the same SVG for hosts that load from a local file.
 const embeddedArtwork = null;
@@ -36,8 +38,23 @@ const pressDuration = 55;
 const releaseDuration = 240;
 const pressTravel = 2;
 const touchSlop = 8;
+// Before this, a finger leaving its key is taken for a sloppy tap and the first key stands.
+// After it, the finger is choosing, so the key follows it.
+const settleDelay = 160;
+const escapeDistance = 24;
+// Sliding along Space moves the caret. A quick tap may smear further than a settled finger.
+// A touch that gets this many key widths from where it began is a swipe. Of real swipes over
+// two neighbouring keys, 95% go further.
+const swipeStart = .9;
+const trailLife = 380;
+const caretStart = 10;
+const caretStartQuick = 26;
+const caretStep = 9;
+const letterKey = id => /^Key[A-Z]$/.test(id);
+const layerKeys = new Set(['Shift', 'Symbols', 'Emoji']);
 const holdDelay = 450;
-const backspaceInterval = 70;
+// Held Backspace deletes a word at a time: slow enough at first to stop on the right one.
+const wordInterval = held => Math.max(130, 260 - held * 30);
 const releaseDisplacements = Array.from({ length: 17 }, (_, index) => {
   if (index === 16) return 0;
   const t = releaseDuration / 1000 * index / 16;
@@ -48,6 +65,9 @@ const capFrame = displacement => ({
   transform: `translateY(${pressTravel * displacement}px) scale(${1 - .12 * displacement})`,
 });
 let artworkRequest;
+
+/** Height of the suggestion row, for hosts that reserve space for the keyboard. */
+export const suggestionHeight = 42;
 
 const styles = `
   :host { display: block; container-type: size; pointer-events: none;
@@ -80,6 +100,17 @@ const styles = `
     color: var(--keyboard-paper, Canvas); background: var(--keyboard-accent, CanvasText); }
   .composer .send svg { display: block; width: 20px; height: 20px; }
   .composer .close { background: transparent; font-size: 24px; font-weight: 400; line-height: 1; }
+  .panel[data-external] { width: min(100%, 29rem); }
+  .panel[data-external] .composer { display: none; }
+  .words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: ${suggestionHeight}px; padding-inline: 4px; }
+  .words button { border: 0; background: none; padding: 0 6px; font-size: 16px; cursor: pointer; border-radius: 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .words button:active { background: color-mix(in srgb, currentColor 10%, transparent); }
+  .words button[data-chosen] { font-weight: 650; color: var(--keyboard-accent, currentColor); }
+  .words button[data-taken] { font-weight: 650; background: color-mix(in srgb, var(--keyboard-accent, currentColor) 18%, transparent); }
+  .words button:focus-visible { outline: 1px dashed currentColor; outline-offset: -2px; }
+  .trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity 160ms; }
+  .trail polyline { fill: none; stroke: var(--keyboard-accent, currentColor); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
   .board { position: relative; }
   .board svg { display: block; width: 100%; height: auto; pointer-events: none; }
   .hit { position: absolute; background: transparent; color: inherit; border: 0; padding: 0;
@@ -99,6 +130,8 @@ const styles = `
     stroke: var(--keyboard-accent, currentColor); stroke-opacity: .9;
   }
   .board[data-symbols] svg :is([data-key="Comma"], [data-key="Period"]) .key-legend { font-size: 21px; }
+  .board svg .key-legend, .board svg .alternate, .board svg .icon { transition: opacity 120ms; }
+  .board[data-caret] svg [data-key]:not([data-key="Space"]) :is(.key-legend, .alternate, .icon, use) { opacity: .2; }
   .key-preview {
     position: absolute; z-index: 1; transform: translate(-50%, calc(-100% - 5px));
     display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px;
@@ -110,6 +143,9 @@ const styles = `
     content: ''; position: absolute; inset-block-end: -4px; width: 9px; height: 9px;
     border-radius: 1px; background: inherit; transform: rotate(45deg);
   }
+  .board[data-symbols] svg .alternate { font-size: 10.5px; }
+  .board[data-symbols] svg [data-key="Shift"] .key-legend { font-size: 15px; }
+  ${emojiStyles}
   .error { margin: 0; padding: 3px 12px; font-size: 12px; }
   [hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) {
@@ -118,7 +154,7 @@ const styles = `
 `;
 
 export const phoneKeyboardMotion = { duration, easing };
-export const phoneKeyboardVersion = '1.4.1';
+export const phoneKeyboardVersion = '1.8.1';
 
 function makeLauncher(artwork) {
   const svg = artwork.cloneNode(false);
@@ -136,7 +172,7 @@ function makeLauncher(artwork) {
   outline.setAttribute('vector-effect', 'non-scaling-stroke');
   svg.append(outline);
   for (const cap of artwork.querySelectorAll('.key-outline')) {
-    if (cap.closest('[data-symbol-only]')) continue;
+    if (cap.closest('[data-symbol-only], [data-emoji-only]')) continue;
     const mark = document.createElementNS(svgNamespace, 'rect');
     const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(cap.getAttribute(name)));
     mark.setAttribute('x', x + 3);
@@ -156,6 +192,15 @@ export async function mountPhoneKeyboard(host, {
   copyText = text => navigator.clipboard.writeText(text),
   onReserve = () => {},
   launcher: externalLauncher,
+  // A host with its own text field passes it here. The keyboard then types into
+  // that field, hides its composer, and leaves sending to the host.
+  input: externalInput,
+  // Milliseconds of vibration per key press, or 0 for none. Change it later with setHaptic.
+  haptic = 0,
+  // From suggest.js. Turns on swipe typing and the row of suggestions.
+  suggest,
+  // { load, save } for the emoji used last and the skin tone. Without it they last until the page closes.
+  emojiMemory,
   restoreFocus,
 } = {}) {
   const source = embeddedArtwork ?? await (artworkRequest ??= fetch(new URL(
@@ -177,17 +222,23 @@ export async function mountPhoneKeyboard(host, {
           <button class="send" type="button" aria-label="Send" title="Send">${sendArtwork}</button>
         </div>
         <p class="error" role="status" hidden></p>
-        <div class="board"><div class="key-preview" aria-hidden="true" hidden></div></div>
+        <div class="deck"${suggest ? '' : ' data-bare'}>
+          ${suggest ? '<div class="words" role="group" aria-label="Suggestions"><button type="button"></button><button type="button"></button><button type="button"></button></div>' : ''}
+          <div class="board"><div class="key-preview" aria-hidden="true" hidden></div></div>
+        </div>
       </div>
     </section>`;
   const launcher = externalLauncher ?? root.querySelector('.launcher');
   const panel = root.querySelector('.panel');
-  const input = root.querySelector('textarea');
+  const input = externalInput ?? root.querySelector('textarea');
+  if (externalInput) panel.dataset.external = '';
   const send = root.querySelector('.send');
   const close = root.querySelector('.close');
   const error = root.querySelector('.error');
   const board = root.querySelector('.board');
   const preview = root.querySelector('.key-preview');
+  // Where the keys type: the host's field, or the emoji search while that is open.
+  let field = input;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const launcherArt = makeLauncher(artwork);
   launcher.append(launcherArt);
@@ -200,11 +251,12 @@ export async function mountPhoneKeyboard(host, {
   artwork.setAttribute('aria-hidden', 'true');
   board.append(artwork);
 
-  const symbolRows = artwork.querySelectorAll('[data-symbol-offset]');
+  const symbolRows = artwork.querySelectorAll('[data-symbol-offset]'), emojiRows = artwork.querySelectorAll('[data-emoji-drop]');
   const keys = new Map();
   for (const cap of artwork.querySelectorAll('[data-key]')) {
     const { key } = cap.dataset;
     const symbolOffset = Number(cap.closest('[data-symbol-offset]')?.dataset.symbolOffset ?? 0);
+    const emojiDrop = Number(cap.closest('[data-emoji-drop]')?.dataset.emojiDrop ?? 0);
     const outline = cap.querySelector('rect');
     const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(outline.getAttribute(name)));
     const button = document.createElement('button');
@@ -218,30 +270,54 @@ export async function mountPhoneKeyboard(host, {
     });
     const legend = cap.querySelector('.key-legend');
     const altLegend = cap.querySelector('.alternate');
-    keys.set(key, { button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
+    keys.set(key, { id: key, contacts: new Map(), button, cap, legend, altLegend, alt: altLegend?.textContent, x, width,
       symbolOffset, symbolOnly: cap.hasAttribute('data-symbol-only'),
+      y, emojiDrop, emojiOnly: cap.hasAttribute('data-emoji-only'),
       previewY: `${(y - cropTop) / (282 - cropTop) * 100}%` });
     board.append(button);
+  }
+
+  // iOS has no vibration API, but Safari ticks when a switch control flips. That tick has one
+  // fixed strength, and needs a finished touch, so it comes on release instead of on press.
+  const canVibrate = 'vibrate' in navigator;
+  const tick = !canVibrate && 'switch' in HTMLInputElement.prototype ? document.createElement('label') : null;
+  if (tick) {
+    tick.hidden = true;
+    tick.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+    tick.setAttribute('aria-hidden', 'true');
+    root.append(tick);
+  }
+  function buzz(released) {
+    if (!haptic) return;
+    if (tick) { if (released) tick.click(); }
+    else if (!released && canVibrate) navigator.vibrate(haptic);
   }
 
   let open = false, saving = false;
   // A contact started on an old layer must never type the key now underneath it.
   let layerRevision = 0;
   let previewContact, previewTimer;
+  const touches = new Map();
   const typing = createPhoneKeyboardTyping();
 
+  const emojiKeys = new Set(['Symbols', 'Search', 'Space', 'Period', 'Backspace']);
+  const alternateOf = key => typing.alternateFor(key.id, key.alt);
   function updateKeys() {
-    const { mode, shift, isSymbols } = typing;
+    const { mode, shift, isSymbols } = typing, isEmoji = mode === 'emoji';
     board.toggleAttribute('data-symbols', isSymbols);
     for (const row of symbolRows) {
       if (isSymbols) row.setAttribute('transform', `translate(${row.dataset.symbolOffset} 0)`);
       else row.removeAttribute('transform');
     }
+    for (const row of emojiRows) {
+      if (isEmoji) row.setAttribute('transform', `translate(0 ${row.dataset.emojiDrop})`);
+      else row.removeAttribute('transform');
+    }
     for (const [id, key] of keys) {
-      if (key.symbolOnly) {
-        key.button.hidden = !isSymbols;
-        key.cap.style.display = isSymbols ? '' : 'none';
-      }
+      const shown = isEmoji ? emojiKeys.has(id) : key.symbolOnly ? isSymbols : !key.emojiOnly;
+      key.button.hidden = !shown;
+      key.cap.style.display = shown ? '' : 'none';
+      if (key.emojiDrop) key.button.style.top = `${(key.y + (isEmoji ? key.emojiDrop : 0) - cropTop - 2) / (282 - cropTop) * 100}%`;
       if (key.symbolOffset) {
         const offset = isSymbols ? key.symbolOffset : 0;
         key.button.style.left = `${(key.x + offset - 2) / 4}%`;
@@ -249,43 +325,50 @@ export async function mountPhoneKeyboard(host, {
       const value = typing.keyValue(id);
       if (value === undefined) continue;
       key.legend.textContent = value;
-      if (key.altLegend) key.altLegend.style.display = mode === 'letters' ? '' : 'none';
-      key.button.setAttribute('aria-label', mode === 'letters' && key.alt ? `${value}, hold for ${key.alt}` : value);
+      const alternate = alternateOf(key);
+      if (key.altLegend) key.altLegend.textContent = alternate ?? '';
+      key.button.setAttribute('aria-label', alternate ? `${value}, hold for ${alternate}` : value);
     }
     const symbolsKey = keys.get('Symbols');
-    symbolsKey.legend.textContent = isSymbols ? 'ABC' : '?123';
-    symbolsKey.button.setAttribute('aria-label', isSymbols ? 'Letters' : 'Symbols');
+    symbolsKey.legend.textContent = isSymbols || isEmoji ? 'ABC' : '?123';
+    symbolsKey.button.setAttribute('aria-label', isSymbols || isEmoji ? 'Letters' : 'Symbols');
     for (const [id, label] of Object.entries({
-      Backspace: 'Backspace, hold to delete repeatedly', Emoji: 'Emoji', Space: 'Space', Enter: 'Enter, new line',
+      Backspace: 'Backspace, hold to delete words', Emoji: 'Emoji', Space: 'Space', Enter: 'Enter, new line',
     })) keys.get(id).button.setAttribute('aria-label', label);
     keys.get('Comma').button.setAttribute('aria-label', mode === 'moreSymbols' ? 'Less than' : 'Comma');
     keys.get('Period').button.setAttribute('aria-label', mode === 'moreSymbols' ? 'Greater than' : 'Period');
-    keys.get('SymbolExtra')?.button.setAttribute('aria-label', mode === 'moreSymbols' ? 'Backslash' : 'Slash');
+    keys.get('Search')?.button.setAttribute('aria-label', 'Search emoji');
+    if (mode !== 'engineering') keys.get('SymbolExtra')?.button.setAttribute('aria-label', mode === 'moreSymbols' ? 'Backslash' : 'Slash, hold for ÷');
     const shiftKey = keys.get('Shift');
     shiftKey.cap.dataset.shift = mode === 'letters' ? shift : 'off';
     shiftKey.legend.style.display = isSymbols ? '' : 'none';
-    shiftKey.legend.textContent = mode === 'moreSymbols' ? '?123' : 'More';
+    shiftKey.legend.textContent = { symbols: '±≤²', engineering: '~[<' }[mode] ?? '?123';
     shiftKey.cap.querySelector('use').style.display = isSymbols ? 'none' : '';
     shiftKey.cap.querySelector('.caps-mark').style.display = mode === 'letters' && shift === 'locked' ? '' : 'none';
     if (isSymbols) {
       shiftKey.button.removeAttribute('aria-pressed');
-      shiftKey.button.setAttribute('aria-label', mode === 'symbols' ? 'More symbols' : 'Numbers and symbols');
+      shiftKey.button.setAttribute('aria-label', { symbols: 'Engineering symbols', engineering: 'More symbols' }[mode] ?? 'Numbers and symbols');
     } else {
       shiftKey.button.setAttribute('aria-pressed', String(mode === 'letters' && shift !== 'off'));
       shiftKey.button.setAttribute('aria-label', mode === 'letters' && shift === 'locked' ? 'Shift, Caps Lock on' : 'Shift');
     }
-    keys.get('Emoji').button.setAttribute('aria-pressed', String(mode === 'emoji'));
   }
 
   function setOpen(next) {
     if (open === next || (saving && !next)) return;
     open = next;
     if (!open) {
+      leaveSearch();
+      if (typing.mode === 'emoji') showLayer(() => typing.showLetters());
       typing.resetShiftTap();
+      for (const contact of touches.values()) clearTimeout(contact.timer);
+      touches.clear();
+      showCaretMode();
       for (const key of keys.values()) key.clearPress();
       hidePreview();
     }
     panel.toggleAttribute('data-open', open);
+    if (open) refreshWords();
     panel.inert = !open;
     launcher.setAttribute('aria-expanded', String(open));
     onReserve(open ? panel.getBoundingClientRect() : null);
@@ -315,18 +398,253 @@ export async function mountPhoneKeyboard(host, {
     setOpen(false);
   }
 
-  function activate(id, held = false) {
+  /* Swiped words, and the row above the keys. `recent` is the last word put in by a swipe or a
+     suggestion, for as long as the caret still sits right behind it. */
+  let recent = null;
+  const choices = suggest ? [...root.querySelectorAll('.words button')] : [];
+  const wordAtCaret = () => {
+    const { value, selectionStart: at, selectionEnd: end } = field;
+    if (at !== end || /[A-Za-z']/.test(value[at] ?? '')) return null;
+    const word = value.slice(0, at).match(/(?:^|[\s("[{*_])([A-Za-z][A-Za-z']*)$/)?.[1];
+    return word ? { word, start: at - word.length, end: at } : null;
+  };
+  // The word before, when nothing but spaces comes between.
+  const wordBefore = start => field.value.slice(0, start).match(/([A-Za-z][A-Za-z']*) +$/)?.[1].toLowerCase() ?? null;
+  /** The recent word is final: moved past, taken back, or sent. */
+  function settle(outcome) {
+    if (!recent || recent.settled) return;
+    recent.settled = true;
+    if (field !== input) return; // What someone looks up is not what they write.
+    const { plain, words, word, points, previous, tapped } = recent, rank = words.indexOf(word);
+    suggest.note({ word: plain[rank] ?? word, words: plain, previous, points, tapped,
+      outcome: outcome ?? (tapped ? 'typed' : rank > 0 ? 'picked' : 'kept') });
+  }
+  function settleTyped() {
+    const current = suggest?.usable && field === input && !isRecent() ? wordAtCaret() : null;
+    if (!current || current.word.length < 2) return;
+    const opening = /(?:^|[.!?]\s*|\n\s*)$/.test(field.value.slice(0, current.start));
+    suggest.note({ word: opening ? current.word[0].toLowerCase() + current.word.slice(1) : current.word,
+      words: [], previous: wordBefore(current.start), outcome: 'typed' });
+  }
+  const isRecent = () => recent !== null && field.selectionStart === recent.end && field.selectionEnd === recent.end
+    && field.value.slice(recent.start, recent.end) === recent.word;
+  function replace(text, start, end) {
+    field.setRangeText(text, start, end, 'end');
+    if (externalInput || field !== input) field.dispatchEvent(new Event('input', { bubbles: true }));
+    revealCaret(field);
+  }
+  // A tapped suggestion is settled, so it shows as pressed, fades and leaves the row empty.
+  let taken = null;
+  function take(button) {
+    offer([]);
+    button.textContent = recent.word;
+    button.toggleAttribute('data-taken', true);
+    const fade = taken = button.animate([{ opacity: 1 }, { opacity: 1, offset: .35 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' });
+    fade.onfinish = () => { if (taken === fade) offer([]); };
+  }
+  function offer(words, chosen) {
+    taken?.cancel();
+    taken = null;
+    // The best guess sits in the middle, under neither thumb's corner.
+    [1, 0, 2].forEach((slot, rank) => {
+      const button = choices[slot], word = words[rank] ?? '';
+      button.textContent = word;
+      button.disabled = !word;
+      button.removeAttribute('data-taken');
+      button.toggleAttribute('data-chosen', Boolean(word) && word === chosen);
+    });
+  }
+  function matchCase(word, like) {
+    if (like.length > 1 && like === like.toUpperCase()) return word.toUpperCase();
+    return /^[A-Z]/.test(like) ? word[0].toUpperCase() + word.slice(1) : word;
+  }
+  function refreshWords() {
+    if (!suggest?.usable) return;
+    if (isRecent()) {
+      if (!recent.accepted) offer(recent.words, recent.word);
+      else if (!taken) offer([]);
+      return;
+    }
+    settle();
+    recent = null;
+    const current = field === input ? wordAtCaret() : null;
+    if (!current) return offer([]);
+    const guesses = suggest.typed(current.word, wordBefore(current.start)).map(word => matchCase(word, current.word));
+    offer([...new Set([guesses[0] ?? current.word, current.word, ...guesses.slice(1)])], current.word);
+  }
+  function swipeWord(points) {
+    tidySearch();
+    const searching = field !== input;
+    if (isRecent()) settle(); else { settle(); settleTyped(); }
+    const previous = wordBefore(field.selectionStart) ?? (wordAtCaret()?.word.toLowerCase() ?? null);
+    let words = suggest.swipe(points, previous, searching ? 10 : 6);
+    if (searching) {
+      // Of the words this swipe could be, take the likeliest that finds an emoji.
+      const typed = field.value.slice(0, field.selectionStart);
+      const found = words.find(word => emoji.finds(`${typed} ${word}`));
+      words = found ? [found] : words.slice(0, 1);
+    }
+    if (!words.length) return false;
+    const { value, selectionStart: start, selectionEnd: end } = field, before = value.slice(0, start);
+    const { shift } = typing;
+    const sentence = /(?:^|[.!?]\s*|\n\s*)$/.test(before);
+    const dress = word => shift === 'locked' ? word.toUpperCase()
+      : shift === 'once' || sentence ? word[0].toUpperCase() + word.slice(1) : word;
+    if (!searching) words = words.filter((word, i) => words.findIndex(other => dress(other) === dress(word)) === i).slice(0, 3);
+    const cased = searching ? words : words.map(dress);
+    const lead = /[^\s("[{/@#*_-]$/.test(before) ? ' ' : '';
+    replace(lead + cased[0] + (/^[A-Za-z0-9]/.test(value.slice(end)) ? ' ' : ''), start, end);
+    const from = start + lead.length;
+    recent = { start: from, end: from + cased[0].length, word: cased[0], words: cased, lead: lead.length,
+      plain: words, points, previous };
+    field.setSelectionRange(recent.end, recent.end);
+    typing.endShift();
+    updateKeys();
+    refreshWords();
+    keepFocus();
+    return true;
+  }
+  choices.forEach(button => {
+    button.addEventListener('pointerdown', event => event.preventDefault());
+    button.addEventListener('click', () => {
+      const word = button.textContent, swiped = isRecent(), target = swiped ? recent : wordAtCaret();
+      if (!word || !target || saving) return;
+      const { plain, points, previous, tapped } = swiped ? recent : { tapped: target.word, previous: wordBefore(target.start) };
+      replace(word, target.start, target.end);
+      recent = { plain, points, previous, tapped, start: target.start, end: target.start + word.length, word, accepted: true, lead: swiped ? recent.lead : 0,
+        words: swiped ? recent.words : [...choices].map(choice => choice.textContent).filter(Boolean) };
+      recent.plain ??= recent.words;
+      buzz(false); buzz(true);
+      refreshWords();
+      keepFocus();
+    });
+  });
+  function measureKeys() {
+    if (!suggest) return;
+    const spot = id => {
+      const r = keys.get(id).button.getBoundingClientRect();
+      return [r.left + r.width / 2, r.top + r.height / 2];
+    };
+    const [q, w] = [spot('KeyQ'), spot('KeyW')], pitch = w[0] - q[0];
+    if (pitch <= 0 || typing.isSymbols) return;
+    const centres = {};
+    for (let i = 0; i < 26; i++) {
+      const name = String.fromCharCode(97 + i), [x, y] = spot(`Key${name.toUpperCase()}`);
+      centres[name] = [(x - q[0]) / pitch, (y - q[1]) / pitch];
+    }
+    suggest.layout(centres);
+  }
+  /** Client positions to key widths, from where the keys are now. */
+  function toKeys(points) {
+    const q = keys.get('KeyQ').button.getBoundingClientRect(), pitch = keys.get('KeyW').button.getBoundingClientRect().left - q.left;
+    return points.map(({ x, y, at }) => [(x - q.left - q.width / 2) / pitch, (y - q.top - q.height / 2) / pitch, at - points[0].at]);
+  }
+
+  function keepFocus() {
+    if (field.getRootNode().activeElement !== field) field.focus({ preventScroll: true });
+  }
+
+  /* Emoji. The grid types straight into the draft. Search has a field of its own, and while it is
+     open every key, swipe and slide goes there. `draftWord` holds the draft's last swiped word meanwhile. */
+  let draftWord = null, focusing = false;
+  const emoji = createEmojiPanel(root.querySelector('.deck'), { memory: emojiMemory, onPick: placeEmoji, onClose: () => { leaveSearch(); keepFocus(); } });
+  function showGrid(on) {
+    if (on) emoji.showGrid(); else emoji.hide();
+    // Letters hidden behind the grid had no size to measure.
+    if (!on && typing.mode === 'letters') { measureKeys(); if (suggest) placeEarly(); }
+  }
+  /** Change layer from outside the keys, so a finger already down cannot type what is now under it. */
+  function showLayer(change) {
+    const was = typing.mode;
+    change();
+    if (was === typing.mode) return;
+    layerRevision++;
+    updateKeys();
+    if (was === 'emoji') showGrid(false);
+  }
+  function aimAt(next) {
+    if (field === next) return;
+    const other = recent;
+    field = next;
+    recent = next === input ? draftWord : null;
+    draftWord = next === input ? null : other;
+    focusing = true;
+    keepFocus();
+    focusing = false;
+    refreshWords();
+  }
+  function openSearch() {
+    showLayer(() => typing.showLetters());
+    emoji.showSearch();
+    aimAt(emoji.field);
+  }
+  function leaveSearch() {
+    if (!emoji.searching) return;
+    aimAt(input);
+    emoji.hide();
+  }
+  /** After a pick the results stay up for more, until the draft is typed in again. */
+  function tidySearch() { if (emoji.searching && field === input) leaveSearch(); }
+  function placeEmoji(char) {
     if (saving) return;
+    aimAt(input);
+    if (emoji.searching) emoji.rest();
+    // A swipe leaves no space after its word, so an emoji after a word brings one.
+    const lead = /[\p{L}\p{N}.,!?)]$/u.test(input.value.slice(0, input.selectionStart)) ? ' ' : '';
+    if (isRecent()) settle(); else settleTyped();
+    recent = null;
+    replace(lead + char, input.selectionStart, input.selectionEnd);
+    buzz(false); buzz(true);
+    refreshWords();
+  }
+  emoji.field.addEventListener('focus', () => {
+    if (focusing || field !== input || !emoji.searching) return;
+    emoji.resume(); // Tapped again after a pick.
+    aimAt(emoji.field);
+  });
+  // Keys from a real keyboard stay in the search, whatever the page does with stray ones.
+  emoji.field.addEventListener('keydown', event => {
+    if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape') { event.preventDefault(); leaveSearch(); }
+    else if (event.key === 'Enter') { event.preventDefault(); emoji.pickFirst(); }
+    event.stopPropagation();
+  });
+
+  function activate(id, held = false, glyph) {
+    if (saving) return;
+    if (id !== 'Backspace') tidySearch();
+    if (id === 'Search') { openSearch(); return true; }
+    if (field !== input && id === 'Enter') return emoji.pickFirst();
+    if (field !== input && id === 'Emoji') leaveSearch();
+    if (isRecent()) {
+      // Backspace takes back a swiped word whole. A letter after one starts the next word.
+      settle(id === 'Backspace' ? 'removed' : undefined);
+      if (id === 'Backspace' && !held) {
+        replace('', recent.start - recent.lead, recent.end);
+        recent = null;
+        refreshWords();
+        return true;
+      }
+      if (letterKey(id) && !typing.isSymbols && typing.mode === 'letters' && !held) replace(' ', recent.end, recent.end);
+    } else if (['Space', 'Enter', 'Comma', 'Period'].includes(id)) settleTyped();
+    const before = field.value.length;
     const { mode, shift } = typing;
+    const wasEmoji = mode === 'emoji';
     const action = typing.activate(id, {
-      value: input.value, start: input.selectionStart, end: input.selectionEnd,
-    }, { held, alternate: keys.get(id).alt });
+      value: field.value, start: field.selectionStart, end: field.selectionEnd,
+    }, { held, alternate: keys.get(id).alt, glyph });
     if (action?.type === 'replace') {
-      input.setRangeText(action.text, action.start, action.end, 'end');
+      field.setRangeText(action.text, action.start, action.end, 'end');
+      // Scripted edits fire no input event, and a host needs one to follow its own field.
+      if (externalInput || field !== input) field.dispatchEvent(new Event('input', { bubbles: true }));
+      revealCaret(field);
     }
     if (mode !== typing.mode) layerRevision++;
     if (mode !== typing.mode || shift !== typing.shift) updateKeys();
-    if (root.activeElement !== input) input.focus({ preventScroll: true });
+    if (wasEmoji !== (typing.mode === 'emoji')) showGrid(!wasEmoji);
+    keepFocus();
+    refreshWords();
+    return field.value.length !== before;
   }
 
   function hidePreview() {
@@ -353,8 +671,8 @@ export async function mountPhoneKeyboard(host, {
   }
 
   for (const [id, key] of keys) {
-    const { button, cap, alt } = key;
-    const contacts = new Map();
+    const { button, cap } = key;
+    const { contacts } = key;
     let motion, pointerClick;
     const glyph = () => typing.keyValue(id);
 
@@ -395,6 +713,8 @@ export async function mountPhoneKeyboard(host, {
         press.onfinish = () => { if (motion === press) reboundKey(); };
       } else reboundKey();
     }
+    key.press = pressKey;
+    key.release = releaseKey;
     key.clearPress = () => {
       for (const contact of contacts.values()) clearTimeout(contact.timer);
       contacts.clear();
@@ -403,11 +723,6 @@ export async function mountPhoneKeyboard(host, {
       cap.removeAttribute('data-down');
     };
 
-    function outsideKey({ clientX, clientY }) {
-      const { left, right, top, bottom } = button.getBoundingClientRect();
-      return clientX < left - touchSlop || clientX > right + touchSlop ||
-        clientY < top - touchSlop || clientY > bottom + touchSlop;
-    }
     function endContact(event, cancelled) {
       const contact = contacts.get(event.pointerId);
       if (!contact) return;
@@ -417,40 +732,34 @@ export async function mountPhoneKeyboard(host, {
       const stale = contact.layer !== layerRevision;
       releasePreview(contact, cancelled || stale);
       if (cancelled || contact.held || stale) return;
-      if (contact.touch) activate(id);
-      else pointerClick = contact.layer;
+      pointerClick = contact.layer;
     }
 
-    // Suppress legacy touch-generated mouse events, including clicks without touch metadata.
-    button.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+    // Mouse and pen. Touch is handled once for the whole board, below.
     button.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || !open || saving || contacts.has(event.pointerId)) return;
+      if (event.pointerType === 'touch' || event.button !== 0 || !open || saving || contacts.has(event.pointerId)) return;
       event.preventDefault(); // Keep the text selection while using a drawn key.
       pointerClick = undefined;
-      const contact = { layer: layerRevision, touch: event.pointerType === 'touch', held: false, timer: undefined };
+      const contact = { layer: layerRevision, held: false, timer: undefined };
       if (!contacts.size) pressKey();
       contacts.set(event.pointerId, contact);
       showPreview(key, glyph(), contact);
-      if (typing.supportsHold(id, alt)) {
+      if (typing.supportsHold(id, key.alt)) {
+        const alt = alternateOf(key);
         function hold() {
           if (saving || contact.layer !== layerRevision) return;
           contact.held = true;
           if (alt && previewContact === contact) showPreview(key, alt, contact);
           activate(id, true);
-          if (id === 'Backspace') contact.timer = setTimeout(hold, backspaceInterval);
+          if (id === 'Backspace') contact.timer = setTimeout(hold, wordInterval(contact.words = (contact.words ?? 0) + 1));
         }
         contact.timer = setTimeout(hold, holdDelay);
       }
     });
-    // Touch capture keeps events on the starting button even when a finger drifts.
-    button.addEventListener('pointermove', event => {
-      if (contacts.get(event.pointerId)?.touch && outsideKey(event)) endContact(event, true);
-    });
-    button.addEventListener('pointerup', event => {
-      endContact(event, event.pointerType === 'touch' && outsideKey(event));
-    });
+    const isTouch = event => event.pointerType === 'touch';
+    button.addEventListener('pointerup', event => { if (!isTouch(event)) endContact(event, false); });
     for (const name of ['pointerleave', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(name, event => endContact(event, true));
+      button.addEventListener(name, event => { if (!isTouch(event)) endContact(event, true); });
     }
     button.addEventListener('click', event => {
       if (!open || saving || event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents) return;
@@ -471,6 +780,193 @@ export async function mountPhoneKeyboard(host, {
       activate(id);
     });
   }
+
+  /* Touch. Letters come out in the order they were pressed, and a tap is never dropped for
+     landing between keys or drifting off one. Capture sends a finger's later events to the
+     element it started on, and all of them bubble to the board. */
+  const distanceTo = (rect, x, y) => Math.hypot(
+    Math.max(rect.left - x, 0, x - rect.right), Math.max(rect.top - y, 0, y - rect.bottom));
+  function nearestKey(x, y, accepts = () => true) {
+    let best, least = Infinity;
+    for (const key of keys.values()) {
+      if (key.button.hidden || !accepts(key)) continue;
+      const distance = distanceTo(key.button.getBoundingClientRect(), x, y);
+      if (distance < least) { best = key; least = distance; }
+    }
+    return best;
+  }
+  const typesGlyph = key => typing.keyValue(key.id) !== undefined;
+  function landOn(key, contact) {
+    contact.key = key;
+    if (!key.contacts.size) key.press();
+    key.contacts.set(contact.pointer, contact);
+    showPreview(key, contact.glyph ?? typing.keyValue(key.id), contact);
+  }
+  function leave(contact, cancelled) {
+    clearTimeout(contact.timer);
+    contact.key.contacts.delete(contact.pointer);
+    if (!contact.key.contacts.size) contact.key.release({ cancelled });
+  }
+  function commit(contact) {
+    if (contact.done) return;
+    contact.done = true;
+    clearTimeout(contact.timer);
+    if (contact.layer !== layerRevision) return;
+    buzz(true);
+    activate(contact.key.id, false, contact.glyph);
+  }
+  const spaceLegend = keys.get('Space').legend, spaceName = spaceLegend.textContent;
+  function showCaretMode() {
+    const on = [...touches.values()].some(contact => contact.caret);
+    board.toggleAttribute('data-caret', on);
+    spaceLegend.textContent = on ? '‹   ›' : spaceName;
+  }
+  function slideCaret(contact, x, now) {
+    if (!contact.caret) {
+      const travel = Math.abs(x - contact.x);
+      if (contact.done || travel < (now - contact.at < settleDelay ? caretStartQuick : caretStart)) return;
+      contact.done = true; // No space is typed once the slide begins.
+      contact.caret = { x, now, carry: 0 };
+      showCaretMode();
+      return;
+    }
+    const { caret } = contact, moved = x - caret.x;
+    // Slow is one character a step. A fast swipe covers up to three times the ground.
+    const speed = Math.abs(moved) / Math.max(1, now - caret.now);
+    caret.carry += moved / caretStep * (1 + 2 * Math.min(1, Math.max(0, speed - .4)));
+    caret.x = x;
+    caret.now = now;
+    const steps = Math.trunc(caret.carry);
+    if (!steps) return;
+    caret.carry -= steps;
+    const { selectionStart: start, selectionEnd: end, value } = field;
+    // Moving off a selection first goes to the end it is heading for, as arrow keys do.
+    const next = start === end ? stepCaret(value, start, steps) : steps < 0 ? start : end;
+    if (start === end && next === start) return;
+    field.setSelectionRange(next, next);
+    revealCaret(field);
+    refreshWords();
+    if (haptic && canVibrate) navigator.vibrate(Math.ceil(haptic / 2));
+  }
+  const trail = document.createElementNS(svgNamespace, 'svg'), trailLine = document.createElementNS(svgNamespace, 'polyline');
+  trail.classList.add('trail');
+  trail.setAttribute('aria-hidden', 'true');
+  trail.append(trailLine);
+  if (suggest) board.append(trail);
+  function drawTrail(points) {
+    const { left, top } = board.getBoundingClientRect(), since = points.at(-1).at - trailLife;
+    trailLine.setAttribute('points', points.filter(point => point.at >= since).map(({ x, y }) => `${(x - left).toFixed(1)},${(y - top).toFixed(1)}`).join(' '));
+  }
+  function followSwipe(contact, event) {
+    if (!contact.points || contact.held) return false;
+    for (const { clientX: x, clientY: y, timeStamp: at } of event.getCoalescedEvents?.().length ? event.getCoalescedEvents() : [event])
+      contact.points.push({ x, y, at });
+    if (!contact.swiping) {
+      if (contact.done || touches.size > 1) return false;
+      const pitch = keys.get('KeyW').button.getBoundingClientRect().left - keys.get('KeyQ').button.getBoundingClientRect().left;
+      const [from] = contact.points;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < swipeStart * pitch) return true;
+      contact.swiping = contact.done = true;
+      clearTimeout(contact.timer);
+      hidePreview();
+      trail.style.transition = 'none';
+      trail.style.opacity = '1';
+    }
+    drawTrail(contact.points);
+    return true;
+  }
+  // Swipes made before the word list has arrived wait for it, in order.
+  let early = [];
+  function placeEarly() {
+    if (!suggest.usable) return;
+    const waiting = early;
+    early = [];
+    waiting.forEach(swipeWord);
+  }
+  function endSwipe(contact, cancelled) {
+    trail.style.transition = '';
+    trail.style.opacity = '0';
+    if (cancelled) return;
+    const points = toKeys(contact.points);
+    if (!suggest.usable) early.push(points);
+    else if (swipeWord(points)) { buzz(false); buzz(true); }
+  }
+  function endTouch(contact, cancelled) {
+    touches.delete(contact.pointer);
+    if (contact.swiping) endSwipe(contact, cancelled);
+    if (contact.caret) showCaretMode();
+    leave(contact, cancelled);
+    releasePreview(contact, cancelled);
+    if (!cancelled) commit(contact);
+  }
+  function waitForHold(contact) {
+    const { id } = contact.key, alt = alternateOf(contact.key);
+    if (contact.glyph !== undefined || !typing.supportsHold(id, contact.key.alt)) return;
+    contact.timer = setTimeout(function hold() {
+      if (saving || contact.layer !== layerRevision) return;
+      if (alt && previewContact === contact) showPreview(contact.key, alt, contact);
+      contact.held = contact.done = true;
+      const changed = activate(id, true);
+      // Backspace buzzes for each word, and stops once there is nothing left to delete.
+      if (id !== 'Backspace' || changed) buzz(false);
+      if (id === 'Backspace') contact.timer = setTimeout(hold, wordInterval(contact.words = (contact.words ?? 0) + 1));
+    }, holdDelay);
+  }
+  // Suppress legacy touch-generated mouse events, including clicks without touch metadata.
+  board.addEventListener('touchstart', event => event.preventDefault(), { passive: false });
+  board.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'touch' || !open || saving || touches.has(event.pointerId)) return;
+    event.preventDefault();
+    const waiting = [...touches.values()].filter(contact => !contact.done);
+    // Shift or ?123 still held down applies to this key. Any other key types first, and this
+    // one keeps the glyph it showed, even if typing the first one closes the symbol page.
+    const chord = waiting.some(contact => layerKeys.has(contact.key.id));
+    if (chord) waiting.forEach(commit);
+    // The keys this finger was heading for are now under the emoji.
+    if (chord && typing.mode === 'emoji') return;
+    const key = nearestKey(event.clientX, event.clientY);
+    const { mode } = typing, shown = typing.keyValue(key.id);
+    if (!chord) waiting.forEach(commit);
+    const contact = {
+      pointer: event.pointerId, x: event.clientX, at: event.timeStamp, layer: layerRevision, held: false, done: false,
+      glyph: mode === typing.mode ? undefined : shown,
+    };
+    if (suggest && letterKey(key.id) && typing.mode === 'letters' && contact.glyph === undefined)
+      contact.points = [{ x: event.clientX, y: event.clientY, at: event.timeStamp }];
+    touches.set(contact.pointer, contact);
+    buzz(false);
+    landOn(key, contact);
+    waitForHold(contact);
+  });
+  board.addEventListener('pointermove', event => {
+    const contact = touches.get(event.pointerId);
+    if (!contact) return;
+    const { clientX: x, clientY: y } = event, { key } = contact;
+    if (key.id === 'Space') slideCaret(contact, x, event.timeStamp);
+    if (contact.caret || followSwipe(contact, event)) return;
+    if (distanceTo(key.button.getBoundingClientRect(), x, y) <= touchSlop) return;
+    if (contact.held) return endTouch(contact, true);
+    if (contact.done || event.timeStamp - contact.at < settleDelay) return;
+    if (distanceTo(board.getBoundingClientRect(), x, y) > escapeDistance) return endTouch(contact, true);
+    if (key.id === 'Space') return;
+    if (!typesGlyph(key)) return endTouch(contact, true);
+    const next = nearestKey(x, y, typesGlyph);
+    if (next === key) return;
+    leave(contact, true);
+    contact.glyph = undefined;
+    landOn(next, contact);
+  });
+  board.addEventListener('pointerup', event => {
+    const contact = touches.get(event.pointerId);
+    if (contact) endTouch(contact, false);
+  });
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    board.addEventListener(name, event => {
+      const contact = touches.get(event.pointerId);
+      if (contact) endTouch(contact, true);
+    });
+  }
+
   const listeners = new AbortController();
   reducedMotion.addEventListener('change', event => {
     if (event.matches) for (const key of keys.values()) key.stopMotion();
@@ -490,13 +986,31 @@ export async function mountPhoneKeyboard(host, {
     }
   });
   updateKeys();
+  // Back in the draft by touch: the search is over.
+  input.addEventListener('focus', () => { if (!focusing) leaveSearch(); }, { signal: listeners.signal });
+  if (suggest) {
+    offer([]);
+    // Off the first frames: building the index takes a moment on a phone.
+    suggest.ready.then(() => setTimeout(() => { measureKeys(); refreshWords(); placeEarly(); }, 60), () => { early = []; });
+    // The host can move the caret or clear the field without a key being pressed.
+    input.addEventListener('input', event => { if (event.isTrusted) refreshWords(); }, { signal: listeners.signal });
+    input.addEventListener('pointerup', () => setTimeout(refreshWords), { signal: listeners.signal });
+  }
   const observer = new ResizeObserver(() => {
+    measureKeys();
+    if (suggest) placeEarly();
     if (open) onReserve(panel.getBoundingClientRect());
   });
   observer.observe(host);
   observer.observe(panel);
   return {
     close: () => setOpen(false),
+    /** 'timed' takes a length, 'fixed' is on or off, 'none' has no haptics. */
+    haptics: canVibrate ? 'timed' : tick ? 'fixed' : 'none',
+    setHaptic(ms) { haptic = ms; },
+    /** Call before clearing the field, so the last word counts. */
+    finishWord() { leaveSearch(); if (!suggest) return; if (recent) settle(); else settleTyped(); recent = null; },
+    refreshWords,
     launcherRect: () => launcher.getBoundingClientRect(),
     destroy() {
       listeners.abort();

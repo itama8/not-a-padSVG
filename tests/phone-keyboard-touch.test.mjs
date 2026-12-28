@@ -12,7 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const chromium = process.env.CHROMIUM || 'chromium';
 const chromiumAvailable = spawnSync(chromium, ['--version']).status === 0;
 const site = new URL('../site/', import.meta.url);
-const contentTypes = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css' };
+const contentTypes = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.css': 'text/css', '.txt': 'text/plain' };
 
 async function until(probe) {
   for (let tries = 0; tries < 100; tries++) {
@@ -126,7 +126,8 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     }
     assert.equal(await value(), 'as'.repeat(6));
 
-    for (const [first, second, expected] of [[a, s, 'as'], [s, a, 'sa']]) {
+    // Overlapping thumbs type in the order they landed, whichever lifts first.
+    for (const [first, second] of [[a, s], [s, a]]) {
       await clear();
       await evaluate('releases.length = 0');
       for (let i = 0; i < 6; i++) {
@@ -136,11 +137,10 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
         assert.deepEqual(await pressed(), ['KeyA', 'KeyS']);
         assert.equal(await evaluate("keyboard.querySelector('.key-preview').textContent"), 's');
         await up(first);
-        assert.equal(await value(), expected.repeat(i) + expected[0]);
         await up(second);
         assert.deepEqual(await pressed(), []);
       }
-      assert.equal(await value(), expected.repeat(6));
+      assert.equal(await value(), 'as'.repeat(6));
       assert.deepEqual(await evaluate('releases'), Array.from({ length: 12 }, () => [true, 'touch']));
     }
 
@@ -157,13 +157,98 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await down(a);
     await touch('touchCancel');
     assert.deepEqual(await pressed(), []);
+    assert.equal(await value(), '');
+
+    // A quick drift keeps the key. A slow slide chooses the key under the finger.
+    const glyph = () => evaluate("keyboard.querySelector('.key-preview').textContent");
     await down(a);
-    await down(s);
-    await move({ ...a, y: a.y - 55 });
-    await move(a);
-    await up(a);
-    await up(s);
+    await move({ ...a, x: a.x + 30 });
+    await up({ ...a, x: a.x + 30 });
+    assert.equal(await value(), 'a');
+    await clear();
+    await down(a);
+    await delay(200);
+    await move({ ...a, x: s.x });
+    assert.equal(await glyph(), 's');
+    assert.deepEqual(await pressed(), ['KeyS']);
+    await up({ ...a, x: s.x });
     assert.equal(await value(), 's');
+    // Leaving the keyboard is how to take a press back.
+    await down(a);
+    await delay(200);
+    await move({ ...a, y: a.y - 200 });
+    assert.deepEqual(await pressed(), []);
+    await up({ ...a, y: a.y - 200 });
+    assert.equal(await value(), 's');
+    // Every point on the board belongs to a key: between rows, and beside the middle row.
+    const row = await evaluate("[key('KeyA').getBoundingClientRect().bottom, key('KeyZ').getBoundingClientRect().top]");
+    assert.ok(row[1] - row[0] > 3);
+    await clear();
+    await tap({ ...a, y: row[0] + 1 });
+    await tap({ ...(await point('KeyZ', 1)), y: row[1] - 1 });
+    await tap({ ...a, x: await evaluate("key('KeyA').getBoundingClientRect().left - 8") });
+    assert.equal(await value(), 'aza');
+    // Shift covers one letter even when the next lands early, and ?123 works as a chord.
+    await clear();
+    const rolled = async (one, two) => {
+      const [p, q] = [await point(one, 1), await point(two, 2)];
+      await down(p); await down(q); await up(p); await up(q);
+    };
+    await tap(await point('Shift', 1));
+    await rolled('KeyT', 'KeyH');
+    await rolled('Symbols', 'KeyQ');
+    await rolled('Symbols', 'KeyE');
+    assert.equal(await value(), 'Th1e');
+    // Sliding along Space moves the caret by characters and types nothing.
+    const space1 = await point('Space', 1);
+    const caret = () => evaluate('field.selectionStart');
+    const slide = async (steps, wait = 45) => {
+      const by = Math.sign(steps) * 9;
+      await down(space1);
+      await delay(200);
+      await move({ ...space1, x: space1.x + by * 1.5 });
+      for (let i = 1; i <= Math.abs(steps); i++) {
+        await delay(wait);
+        await move({ ...space1, x: space1.x + by * (1.5 + i) + Math.sign(by) * .2 });
+      }
+    };
+    await evaluate("field.value = 'flow 👩‍🔧 rate'; field.setSelectionRange(field.value.length, field.value.length)");
+    await slide(-5);
+    assert.equal(await evaluate("keyboard.querySelector('.board').hasAttribute('data-caret')"), true);
+    assert.equal(await caret(), 'flow 👩‍🔧'.length);
+    await touch('touchEnd');
+    assert.equal(await evaluate("keyboard.querySelector('.board').hasAttribute('data-caret')"), false);
+    await slide(-1);
+    await touch('touchEnd');
+    assert.equal(await caret(), 'flow '.length, 'an emoji is one step');
+    await slide(1);
+    await touch('touchEnd');
+    assert.equal(await caret(), 'flow 👩‍🔧'.length);
+    assert.equal(await value(), 'flow 👩‍🔧 rate');
+    await evaluate('field.setSelectionRange(0, 4)');
+    await slide(1);
+    await touch('touchEnd');
+    assert.deepEqual(await evaluate('[field.selectionStart, field.selectionEnd]'), [4, 4]);
+    // A smeared quick tap is still a space, and so is a held one.
+    await clear();
+    await down(space1);
+    await move({ ...space1, x: space1.x + 18 });
+    await up({ ...space1, x: space1.x + 18 });
+    await down(space1);
+    await delay(200);
+    await up(space1);
+    assert.equal(await value(), '  ');
+    // A long draft follows the caret, both while typing and while sliding.
+    await evaluate("field.value = Array.from({ length: 30 }, (_, i) => 'line ' + i).join('\\n'); field.setSelectionRange(field.value.length, field.value.length); field.scrollTop = 0");
+    await tap(a);
+    assert.ok(await evaluate('field.scrollTop + field.clientHeight >= field.scrollHeight - 1'));
+    await evaluate('field.setSelectionRange(3, 3)');
+    await slide(-2);
+    await touch('touchEnd');
+    assert.equal(await evaluate('field.scrollTop'), 0);
+
+    await clear();
+    await tap(s);
 
     const edge = await evaluate("key('KeyA').getBoundingClientRect().right + 4");
     await down(a);
@@ -208,18 +293,22 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await tap(backspace);
     assert.equal(await value(), draft.slice(0, -1));
 
+    // Held, it takes whole words and leaves the space before each.
+    await evaluate("field.value = 'one two three four five six'");
     await down(backspace);
-    await until(async () => (await value()).length <= 12);
+    await until(async () => (await value()).length < 27);
+    assert.equal(await value(), 'one two three four five ');
+    await until(async () => (await value()) === 'one two three ');
     await up(backspace);
     const released = await value();
-    await delay(160);
+    await delay(300);
     assert.equal(await value(), released);
 
     await down(backspace);
     await until(async () => (await value()).length < released.length);
     await touch('touchCancel');
     const cancelled = await value();
-    await delay(160);
+    await delay(300);
     assert.equal(await value(), cancelled);
 
     await evaluate("field.value = 'first'");
@@ -261,7 +350,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     assert.equal(await value(), 'AS');
 
     await tap(symbols);
-    assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'More symbols');
+    assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Engineering symbols');
     assert.equal(await evaluate("key('Shift').hasAttribute('aria-pressed')"), false);
     const one = await point('KeyQ', 1);
     await down(one);
@@ -269,7 +358,7 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await up(one);
     await tap(await point('KeyP', 1));
     assert.equal(await value(), 'AS10');
-    assert.equal(await evaluate("key('KeyQ').getAttribute('aria-label')"), '1');
+    assert.equal(await evaluate("key('KeyQ').getAttribute('aria-label')"), '1, hold for ½');
     await until(() => evaluate("keyboard.querySelector('.key-preview').hidden"));
     const symbolA = await point('KeyA', 1);
     assert.ok(symbolA.x < a.x);
@@ -286,19 +375,48 @@ test('phone keyboard touch input, launcher toggle, and responsive showcase place
     await down(slash);
     await up(slash);
     await up(symbolA);
-    assert.equal(await value(), 'AS10/');
+    assert.equal(await value(), 'AS10@/');
     assert.equal(await evaluate("key('SymbolExtra').hidden"), true);
     assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Shift, Caps Lock on');
 
     await tap(symbols);
     await tap(shift);
+    await tap(shift);
     assert.equal(await evaluate("key('Shift').getAttribute('aria-label')"), 'Numbers and symbols');
-    assert.equal(await evaluate("key('KeyT').getAttribute('aria-label')"), '√');
-    await tap(await point('KeyT', 1));
+    assert.equal(await evaluate("key('KeyR').getAttribute('aria-label')"), '•');
+    await tap(await point('KeyR', 1));
     await tap(a);
     await tap(shift);
     await tap(s);
-    assert.equal(await value(), 'AS10/√As');
+    assert.equal(await value(), 'AS10@/•As');
+
+    // The emoji grid scrolls without typing, and search never types into the draft.
+    await clear();
+    await tap(await point('Emoji', 1));
+    const cell = '.emoji-grid .emoji-cell:nth-child(12)';
+    await until(() => evaluate(`Boolean(keyboard.querySelector('${cell}'))`));
+    const emoji = await actionPoint(cell);
+    await down(emoji);
+    for (let i = 1; i <= 8; i++) { await delay(16); await move({ ...emoji, y: emoji.y - i * 12 }); }
+    await up({ ...emoji, y: emoji.y - 96 });
+    await until(() => evaluate("keyboard.querySelector('.emoji-grid').scrollTop > 20"));
+    await delay(400);
+    assert.equal(await value(), '');
+    await tap(await actionPoint('.emoji-tabs button'));
+    await delay(150);
+    const [left, right] = [await actionPoint('.emoji-grid .emoji-cell'), { ...(await actionPoint('.emoji-grid .emoji-cell:nth-child(3)')), id: 2 }];
+    await down(left); await down(right); await up(left); await up(right);
+    assert.equal(await value(), '😀😄');
+    await tap(await point('Backspace', 1));
+    assert.equal(await value(), '😀');
+    await tap(await point('Search', 1));
+    for (const id of ['KeyF', 'KeyI', 'KeyR', 'KeyE']) await tap(await point(id, 1));
+    assert.equal(await evaluate("keyboard.querySelector('.find input').value"), 'fire');
+    assert.equal(await value(), '😀');
+    await tap(await actionPoint('.find-results .emoji-cell'));
+    await tap(s);
+    assert.equal(await value(), '😀🔥s');
+    assert.equal(await evaluate("keyboard.querySelector('.find').hidden"), true);
 
     // The same component is hosted by X-Ray. Exercise actual launcher clicks and
     // obstacle placement across roomy, narrow, and short viewports.
